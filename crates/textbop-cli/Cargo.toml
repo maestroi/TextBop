@@ -1,0 +1,18 @@
+[package]
+name = "textbop-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headless CLI for TextBop"
+
+[[bin]]
+name = "textbop"
+path = "src/main.rs"
+
+[dependencies]
+textbop-core = { path = "../textbop-core" }
+textbop-actions = { path = "../textbop-actions" }
+textbop-scripting = { path = "../textbop-scripting" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"

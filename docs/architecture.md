@@ -1,0 +1,33 @@
+# Architecture
+
+## Layers
+
+```
+apps/desktop (Tauri 2 + Vue 3)
+        │ invoke
+        ▼
+textbop-core (Action trait, Registry, fuzzy search)
+        ▲
+textbop-actions (built-in transformations)
+textbop-scripting (Boop-compatible QuickJS runtime)
+textbop-cli (Clap CLI, stdin/stdout)
+```
+
+- **textbop-core**: `Action` trait (`id/name/description/category/tags/aliases/bias/run`), `ActionOutput{text,info,warnings}`, `ActionError`, `Registry` with fuzzy search. No Tauri/GUI/OS deps.
+- **textbop-actions**: closure-backed `SimpleAction` per action, one module per group.
+- **textbop-scripting**: QuickJS sandbox; metadata comment parsing; `state` prelude; timeout + memory limit.
+- **textbop-cli**: Clap subcommands `list`, `describe`, `run`.
+- **apps/desktop**: Tauri commands (`list_actions`, `search_actions`, `run_action`, `run_script`) + Vue 3 frontend.
+
+## Data flow
+
+1. User pastes text into the editor.
+2. Palette (Ctrl+B) fuzzy-searches the registry.
+3. `run_action` invokes the action on the selection (or full text).
+4. Result replaces the selection (or the whole document).
+
+## Invariants
+
+- Core never touches Tauri, the frontend, or the OS clipboard.
+- Scripts never touch network/fs/shell/env/DOM.
+- No telemetry, no network calls anywhere.

@@ -1,0 +1,6 @@
+{
+  "name": "TextBop",
+  "version": "0.1.0",
+  "tags": ["text", "transform"],
+  "nested": { "a": 1, "b": [1, 2, 3] }
+}

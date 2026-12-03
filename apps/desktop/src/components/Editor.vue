@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { EditorView } from "@codemirror/view";
+import { EditorState } from "@codemirror/state";
+import { json } from "@codemirror/lang-json";
+import { history } from "@codemirror/commands";
+
+const props = defineProps<{ value: string; fontSize: number }>();
+const emit = defineEmits<{ (e: "update:value", v: string): void; (e: "selection", sel: string | null): void }>();
+
+const host = ref<HTMLDivElement | null>(null);
+let view: EditorView | null = null;
+
+function emitSelection() {
+  if (!view) return;
+  const sel = view.state.selection.main;
+  const text = sel.empty ? null : view.state.sliceDoc(sel.from, sel.to);
+  emit("selection", text);
+}
+
+onMounted(() => {
+  const state = EditorState.create({
+    doc: props.value,
+    extensions: [
+      json(),
+      history(),
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged) emit("update:value", u.state.doc.toString());
+        if (u.selectionSet || u.docChanged) emitSelection();
+      }),
+      EditorView.theme({
+        "&": { height: "100%", fontSize: `${props.fontSize}px` },
+        ".cm-scroller": { overflow: "auto" },
+      }),
+    ],
+  });
+  view = new EditorView({ state, parent: host.value! });
+  emitSelection();
+});
+
+watch(() => props.value, (v) => {
+  if (!view) return;
+  if (view.state.doc.toString() !== v) {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } });
+  }
+});
+
+watch(() => props.fontSize, (fs) => {
+  if (view) view.dom.style.fontSize = `${fs}px`;
+});
+
+function getView() { return view; }
+function getSelection(): string | null {
+  if (!view) return null;
+  const sel = view.state.selection.main;
+  return sel.empty ? null : view.state.sliceDoc(sel.from, sel.to);
+}
+function replaceSelection(text: string) {
+  if (!view) return;
+  const sel = view.state.selection.main;
+  view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length } });
+}
+function focus() { view?.focus(); }
+
+defineExpose({ getView, getSelection, replaceSelection, focus });
+
+onBeforeUnmount(() => { view?.destroy(); view = null; });
+</script>
+
+<template>
+  <div ref="host" class="editor-wrap" />
+</template>

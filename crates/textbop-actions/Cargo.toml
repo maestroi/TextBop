@@ -1,0 +1,31 @@
+[package]
+name = "textbop-actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+textbop-core = { path = "../textbop-core" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+base64 = "0.22"
+bs58 = "0.5"
+hex = "0.4"
+urlencoding = "2"
+sha2 = "0.10"
+sha1 = "0.10"
+md5 = "0.8"
+sha3 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde_yaml = "0.9"
+toml = "0.8"
+csv = "1"
+quick-xml = "0.36"
+regex = "1"
+ipnet = "2"
+x509-parser = "0.18"
+jsonpath_lib = "0.3"
+diff = "0.1"
+url = "2"

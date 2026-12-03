@@ -1,0 +1,11 @@
+# PROGRESS.md
+
+## 2026-12-03
+
+- Workspace scaffolded (core, actions, scripting, cli, desktop).
+- Core engine: Action trait, Registry, fuzzy search (exact > prefix > subsequence + bias).
+- 86 built-in actions across 9 groups, all with unit tests.
+- Scripting runtime: QuickJS sandbox (2s timeout, 64 MiB memory, no network/fs/shell/env/DOM).
+- CLI: `textbop list`, `textbop describe <id>`, `textbop run <id>` (stdin→stdout).
+- Desktop: Tauri 2 + Vue 3 + CodeMirror 6, fuzzy palette (Ctrl+B), selection transform, themes, settings persistence. Builds and tests pass.
+- Remaining: CI workflows, property tests, release packaging.

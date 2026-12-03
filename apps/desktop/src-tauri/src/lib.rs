@@ -1,0 +1,112 @@
+use serde::Serialize;
+use tauri::Manager;
+
+#[derive(Serialize)]
+struct ActionInfo {
+    id: String,
+    name: String,
+    description: String,
+    category: String,
+    tags: Vec<String>,
+    aliases: Vec<String>,
+    bias: f32,
+}
+
+#[derive(Serialize)]
+struct ActionResult {
+    text: String,
+    info: Option<String>,
+    warnings: Vec<String>,
+}
+
+fn registry() -> textbop_core::Registry {
+    textbop_core::Registry::new(textbop_actions::all_actions())
+}
+
+#[tauri::command]
+fn list_actions() -> Vec<ActionInfo> {
+    registry()
+        .all()
+        .iter()
+        .map(|a| ActionInfo {
+            id: a.id().to_string(),
+            name: a.name().to_string(),
+            description: a.description().to_string(),
+            category: a.category().to_string(),
+            tags: a.tags().iter().map(|s| s.to_string()).collect(),
+            aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
+            bias: a.bias(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn search_actions(query: String, limit: Option<usize>) -> Vec<ActionInfo> {
+    let reg = registry();
+    reg.search(&query, limit.unwrap_or(20))
+        .into_iter()
+        .map(|(a, _)| ActionInfo {
+            id: a.id().to_string(),
+            name: a.name().to_string(),
+            description: a.description().to_string(),
+            category: a.category().to_string(),
+            tags: a.tags().iter().map(|s| s.to_string()).collect(),
+            aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
+            bias: a.bias(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn run_action(
+    id: String,
+    input: String,
+    params: serde_json::Value,
+) -> Result<ActionResult, String> {
+    let reg = registry();
+    let out = reg.run(&id, &input, &params).map_err(|e| e.message)?;
+    Ok(ActionResult {
+        text: out.text,
+        info: out.info,
+        warnings: out.warnings,
+    })
+}
+
+#[tauri::command]
+fn run_script(
+    source: String,
+    full_text: String,
+    selection: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let out = textbop_scripting::run_script(
+        &source,
+        &full_text,
+        selection.as_deref(),
+        std::time::Duration::from_secs(2),
+        64 * 1024 * 1024,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "text": out.text,
+        "info": out.info,
+        "errors": out.errors,
+    }))
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            list_actions,
+            search_actions,
+            run_action,
+            run_script
+        ])
+        .setup(|app| {
+            let _ = app.get_webview_window("main");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

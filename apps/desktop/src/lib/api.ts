@@ -1,0 +1,39 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export interface ActionInfo {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  aliases: string[];
+  bias: number;
+}
+
+export interface ActionResult {
+  text: string;
+  info: string | null;
+  warnings: string[];
+}
+
+export interface ScriptResult {
+  text: string | null;
+  info: string[];
+  errors: string[];
+}
+
+export async function listActions(): Promise<ActionInfo[]> {
+  return invoke<ActionInfo[]>("list_actions");
+}
+
+export async function searchActions(query: string, limit = 20): Promise<ActionInfo[]> {
+  return invoke<ActionInfo[]>("search_actions", { query, limit });
+}
+
+export async function runAction(id: string, input: string, params: Record<string, unknown> = {}): Promise<ActionResult> {
+  return invoke<ActionResult>("run_action", { id, input, params });
+}
+
+export async function runScript(source: string, fullText: string, selection: string | null): Promise<ScriptResult> {
+  return invoke<ScriptResult>("run_script", { source, fullText, selection });
+}
