@@ -4,7 +4,7 @@ import Editor from "./components/Editor.vue";
 import Palette from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, type ActionInfo } from "./lib/api";
-import { loadSettings, saveSettings, type Settings } from "./lib/settings";
+import { loadSettings, saveSettings as persistSettings, type Settings } from "./lib/settings";
 
 const text = ref("");
 const selection = ref<string | null>(null);
@@ -76,7 +76,7 @@ function onEditorSelection(sel: string | null) { selection.value = sel; }
 
 function onEditorValue(v: string) { text.value = v; }
 
-function saveSettings() { saveSettings(settings.value); applyTheme(); }
+function saveSettings() { persistSettings(settings.value); applyTheme(); }
 
 onMounted(async () => {
   applyTheme();
@@ -108,12 +108,12 @@ onBeforeUnmount(() => {
     <div v-if="settingsOpen" class="settings-panel">
       <h2>Settings</h2>
       <label>Theme</label>
-      <select v-model="settings.theme" @change="saveSettings">
+      <select :value="settings.theme" @change="settings.theme = $event.target.value; saveSettings()">
         <option value="dark">Dark</option>
         <option value="light">Light</option>
       </select>
       <label>Font size</label>
-      <input v-model.number="settings.fontSize" type="number" min="10" max="32" @change="saveSettings" />
+      <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
       <div class="row">
         <button @click="settingsOpen = false">Close</button>
       </div>
