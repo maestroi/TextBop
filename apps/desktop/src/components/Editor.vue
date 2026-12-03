@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { EditorView } from "@codemirror/view";
+import { EditorView, lineNumbers } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { json } from "@codemirror/lang-json";
 import { history } from "@codemirror/commands";
@@ -23,6 +23,7 @@ onMounted(() => {
     doc: props.value,
     extensions: [
       json(),
+      lineNumbers(),
       history(),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) emit("update:value", u.state.doc.toString());
