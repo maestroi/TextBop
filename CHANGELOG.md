@@ -13,3 +13,10 @@
 - Boop-compatible QuickJS scripting runtime
 - CLI: list/describe/run
 - Desktop MVP: Vue 3 + CodeMirror 6 + Tauri 2
+
+## Unreleased
+
+- Script runtime: value bindings instead of string interpolation; validated selection ranges; caret insertion; output size cap
+- Editor: revision tracking, stale-response detection, busy state, atomic single-transaction apply
+- ActionKind (transform/generator/validator/inspector); validators/inspectors preserve document
+- Native actions: no non-test unwraps; JSON format depth cap; saturating SOL math

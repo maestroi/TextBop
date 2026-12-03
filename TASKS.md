@@ -16,3 +16,10 @@
 - [ ] Property/fuzz tests for core actions
 - [x] Release workflow (tag-triggered, Linux + macOS binaries)
 - [ ] Desktop: undo/redo wiring, script runner UI
+
+## Phase 1 (2026-12-04)
+
+- [x] Script runtime: value bindings, validated ranges, caret insert, output cap
+- [x] Editor transaction safety: revision tracking, stale detection, busy state, atomic apply
+- [x] ActionKind model; validators/inspectors don't replace document
+- [x] Native action hardening: no non-test unwraps, JSON depth cap, saturating math
