@@ -96,3 +96,15 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .diff-marker { display: inline-block; width: 14px; opacity: 0.6; }
 .diff-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--border); }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+
+.script-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 40; }
+.script-modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(680px, 92vw); max-height: 85vh; display: flex; flex-direction: column; }
+.script-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.script-head h3 { margin: 0; font-size: 14px; }
+.script-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+.script-src { width: 100%; min-height: 140px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: monospace; font-size: 12px; resize: vertical; margin: 12px 16px 0; box-sizing: border-box; }
+.script-actions { display: flex; gap: 8px; padding: 10px 16px; }
+.script-error { color: #f87171; font-size: 12px; padding: 0 16px 8px; white-space: pre-wrap; }
+.script-output { padding: 0 16px 12px; overflow: auto; }
+.script-info { color: var(--muted); font-size: 12px; margin-bottom: 6px; white-space: pre-wrap; }
+.script-text { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow: auto; }
