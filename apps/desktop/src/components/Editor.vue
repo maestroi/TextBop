@@ -30,9 +30,23 @@ function createView() {
         if (u.selectionSet || u.docChanged) emitSelection();
       }),
       EditorView.theme({
-        "&": { height: "100%", fontSize: `${props.fontSize}px` },
+        "&": { height: "100%", fontSize: `${props.fontSize}px`, background: "var(--bg)", color: "var(--text)" },
         ".cm-scroller": { overflow: "auto" },
+        ".cm-content": { color: "var(--text)", caretColor: "var(--accent)" },
+        ".cm-lineNumbers .cm-gutterElement": { padding: "0 8px 0 10px" },
       }, { dark: props.dark }),
+      EditorView.baseTheme({
+        "&dark .cm-gutters": { background: "var(--panel)", color: "var(--muted)", borderRight: "1px solid var(--border)" },
+        "&light .cm-gutters": { background: "var(--panel)", color: "var(--muted)", borderRight: "1px solid var(--border)" },
+        "&dark .cm-activeLine": { background: "var(--panel-2)" },
+        "&light .cm-activeLine": { background: "var(--panel-2)" },
+        "&dark .cm-activeLineGutter": { background: "var(--panel-2)", color: "var(--text)" },
+        "&light .cm-activeLineGutter": { background: "var(--panel-2)", color: "var(--text)" },
+        "&dark .cm-cursor": { borderLeftColor: "var(--accent)" },
+        "&light .cm-cursor": { borderLeftColor: "var(--accent)" },
+        "&dark .cm-selectionBackground": { background: "rgba(110,168,254,0.25)" },
+        "&light .cm-selectionBackground": { background: "rgba(37,99,235,0.2)" },
+      }),
     ],
   });
   view = new EditorView({ state, parent: host.value! });
