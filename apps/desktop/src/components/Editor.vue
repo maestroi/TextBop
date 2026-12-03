@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { EditorView, lineNumbers } from "@codemirror/view";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Compartment } from "@codemirror/state";
 import { json } from "@codemirror/lang-json";
 import { history } from "@codemirror/commands";
 
@@ -10,6 +10,31 @@ const emit = defineEmits<{ (e: "update:value", v: string): void; (e: "selection"
 
 const host = ref<HTMLDivElement | null>(null);
 let view: EditorView | null = null;
+const themeCompartment = new Compartment();
+
+function themeExtension() {
+  return EditorView.theme({
+    "&": { height: "100%", fontSize: `${props.fontSize}px`, background: "var(--bg)", color: "var(--text)" },
+    ".cm-scroller": { overflow: "auto" },
+    ".cm-content": { color: "var(--text)", caretColor: "var(--accent)" },
+    ".cm-lineNumbers .cm-gutterElement": { padding: "0 8px 0 10px" },
+  }, { dark: props.dark });
+}
+
+function baseThemeExtension() {
+  return EditorView.baseTheme({
+    "&dark .cm-gutters": { background: "var(--panel)", color: "var(--muted)", borderRight: "1px solid var(--border)" },
+    "&light .cm-gutters": { background: "var(--panel)", color: "var(--muted)", borderRight: "1px solid var(--border)" },
+    "&dark .cm-activeLine": { background: "var(--panel-2)" },
+    "&light .cm-activeLine": { background: "var(--panel-2)" },
+    "&dark .cm-activeLineGutter": { background: "var(--panel-2)", color: "var(--text)" },
+    "&light .cm-activeLineGutter": { background: "var(--panel-2)", color: "var(--text)" },
+    "&dark .cm-cursor": { borderLeftColor: "var(--accent)" },
+    "&light .cm-cursor": { borderLeftColor: "var(--accent)" },
+    "&dark .cm-selectionBackground": { background: "rgba(110,168,254,0.25)" },
+    "&light .cm-selectionBackground": { background: "rgba(37,99,235,0.2)" },
+  });
+}
 
 function emitSelection() {
   if (!view) return;
@@ -29,24 +54,8 @@ function createView() {
         if (u.docChanged) emit("update:value", u.state.doc.toString());
         if (u.selectionSet || u.docChanged) emitSelection();
       }),
-      EditorView.theme({
-        "&": { height: "100%", fontSize: `${props.fontSize}px`, background: "var(--bg)", color: "var(--text)" },
-        ".cm-scroller": { overflow: "auto" },
-        ".cm-content": { color: "var(--text)", caretColor: "var(--accent)" },
-        ".cm-lineNumbers .cm-gutterElement": { padding: "0 8px 0 10px" },
-      }, { dark: props.dark }),
-      EditorView.baseTheme({
-        "&dark .cm-gutters": { background: "var(--panel)", color: "var(--muted)", borderRight: "1px solid var(--border)" },
-        "&light .cm-gutters": { background: "var(--panel)", color: "var(--muted)", borderRight: "1px solid var(--border)" },
-        "&dark .cm-activeLine": { background: "var(--panel-2)" },
-        "&light .cm-activeLine": { background: "var(--panel-2)" },
-        "&dark .cm-activeLineGutter": { background: "var(--panel-2)", color: "var(--text)" },
-        "&light .cm-activeLineGutter": { background: "var(--panel-2)", color: "var(--text)" },
-        "&dark .cm-cursor": { borderLeftColor: "var(--accent)" },
-        "&light .cm-cursor": { borderLeftColor: "var(--accent)" },
-        "&dark .cm-selectionBackground": { background: "rgba(110,168,254,0.25)" },
-        "&light .cm-selectionBackground": { background: "rgba(37,99,235,0.2)" },
-      }),
+      themeCompartment.of(themeExtension()),
+      baseThemeExtension(),
     ],
   });
   view = new EditorView({ state, parent: host.value! });
@@ -62,15 +71,14 @@ watch(() => props.value, (v) => {
   }
 });
 
-watch(() => props.fontSize, (fs) => {
-  if (view) view.dom.style.fontSize = `${fs}px`;
+watch(() => props.fontSize, () => {
+  if (!view) return;
+  view.dispatch({ effects: themeCompartment.reconfigure(themeExtension()) });
 });
 
 watch(() => props.dark, () => {
   if (!view) return;
-  view.destroy();
-  view = null;
-  createView();
+  view.dispatch({ effects: themeCompartment.reconfigure(themeExtension()) });
 });
 
 function getView() { return view; }
