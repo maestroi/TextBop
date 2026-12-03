@@ -1,5 +1,5 @@
 use sha3::{Digest, Keccak256};
-use textbop_core::{Action, ActionError, ActionOutput};
+use textbop_core::{Action, ActionError, ActionOutput, ParamSpec, ParamType};
 
 use super::SimpleAction;
 
@@ -168,63 +168,143 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 Ok(ActionOutput::new(eth_checksum(addr)))
             },
         )),
-        Box::new(SimpleAction::new(
-            "eth-units",
-            "ETH Unit Conversion",
-            "Convert between wei, gwei and ETH (param: from, to)",
-            "blockchain",
-            &["ethereum", "wei", "gwei", "eth"],
-            |input, params| {
-                let from = params.get("from").and_then(|v| v.as_str()).unwrap_or("eth");
-                let to = params.get("to").and_then(|v| v.as_str()).unwrap_or("wei");
-                let value: f64 = input
-                    .trim()
-                    .parse()
-                    .map_err(|_| ActionError::new("invalid number"))?;
-                let wei = match from {
-                    "eth" => (value * 1e18) as u128,
-                    "gwei" => (value * 1e9) as u128,
-                    "wei" => value as u128,
-                    _ => return Err(ActionError::new(format!("unknown unit: {from}"))),
-                };
-                let out = match to {
-                    "eth" => format!("{}", wei as f64 / 1e18),
-                    "gwei" => format!("{}", wei as f64 / 1e9),
-                    "wei" => wei.to_string(),
-                    _ => return Err(ActionError::new(format!("unknown unit: {to}"))),
-                };
-                Ok(ActionOutput::new(out))
-            },
-        )),
-        Box::new(SimpleAction::new(
-            "dec-hex-bin",
-            "Decimal/Hex/Binary Conversion",
-            "Convert a number between decimal, hex and binary (param: from, to)",
-            "blockchain",
-            &["decimal", "hex", "binary", "convert"],
-            |input, params| {
-                let from = params.get("from").and_then(|v| v.as_str()).unwrap_or("dec");
-                let to = params.get("to").and_then(|v| v.as_str()).unwrap_or("hex");
-                let s = input.trim();
-                let n: u128 = match from {
-                    "dec" => s
+        Box::new(
+            SimpleAction::new(
+                "eth-units",
+                "ETH Unit Conversion",
+                "Convert between wei, gwei and ETH (param: from, to)",
+                "blockchain",
+                &["ethereum", "wei", "gwei", "eth"],
+                |input, params| {
+                    let from = params.get("from").and_then(|v| v.as_str()).unwrap_or("eth");
+                    let to = params.get("to").and_then(|v| v.as_str()).unwrap_or("wei");
+                    let s = input.trim();
+                    let (whole, frac) = s.split_once('.').unwrap_or((s, ""));
+                    let whole: u128 = whole
                         .parse()
-                        .map_err(|_| ActionError::new("invalid decimal number"))?,
-                    "hex" => u128::from_str_radix(s.trim_start_matches("0x"), 16)
-                        .map_err(|_| ActionError::new("invalid hex number"))?,
-                    "bin" => u128::from_str_radix(s.trim_start_matches("0b"), 2)
-                        .map_err(|_| ActionError::new("invalid binary number"))?,
-                    _ => return Err(ActionError::new(format!("unknown unit: {from}"))),
-                };
-                let out = match to {
-                    "dec" => n.to_string(),
-                    "hex" => format!("{n:x}"),
-                    "bin" => format!("{n:b}"),
-                    _ => return Err(ActionError::new(format!("unknown unit: {to}"))),
-                };
-                Ok(ActionOutput::new(out))
-            },
-        )),
+                        .map_err(|_| ActionError::new("invalid number"))?;
+                    let frac = frac.chars().take(18).collect::<String>();
+                    let frac_padded = format!("{:<18}", frac).replace(' ', "0");
+                    let frac_val: u128 = if frac_padded.is_empty() {
+                        0
+                    } else {
+                        frac_padded
+                            .parse()
+                            .map_err(|_| ActionError::new("invalid number"))?
+                    };
+                    let wei = match from {
+                        "eth" => whole * 1_000_000_000_000_000_000u128 + frac_val,
+                        "gwei" => whole * 1_000_000_000u128 + frac_val / 1_000_000_000u128,
+                        "wei" => whole,
+                        _ => return Err(ActionError::new(format!("unknown unit: {from}"))),
+                    };
+                    let out = match to {
+                        "eth" => {
+                            let w = wei / 1_000_000_000_000_000_000u128;
+                            let f = wei % 1_000_000_000_000_000_000u128;
+                            let f_str = format!("{:018}", f).trim_end_matches('0').to_string();
+                            if f_str.is_empty() {
+                                format!("{w}")
+                            } else {
+                                format!("{w}.{f_str}")
+                            }
+                        }
+                        "gwei" => {
+                            let w = wei / 1_000_000_000u128;
+                            let f = wei % 1_000_000_000u128;
+                            let f_str = format!("{:09}", f).trim_end_matches('0').to_string();
+                            if f_str.is_empty() {
+                                format!("{w}")
+                            } else {
+                                format!("{w}.{f_str}")
+                            }
+                        }
+                        "wei" => wei.to_string(),
+                        _ => return Err(ActionError::new(format!("unknown unit: {to}"))),
+                    };
+                    Ok(ActionOutput::new(out))
+                },
+            )
+            .params(vec![
+                ParamSpec {
+                    name: "from",
+                    label: "From unit",
+                    description: "Source unit",
+                    ty: ParamType::Enum(vec!["eth".into(), "gwei".into(), "wei".into()]),
+                    default: Some(serde_json::json!("eth")),
+                    required: false,
+                    min: None,
+                    max: None,
+                    sensitive: false,
+                },
+                ParamSpec {
+                    name: "to",
+                    label: "To unit",
+                    description: "Target unit",
+                    ty: ParamType::Enum(vec!["eth".into(), "gwei".into(), "wei".into()]),
+                    default: Some(serde_json::json!("wei")),
+                    required: false,
+                    min: None,
+                    max: None,
+                    sensitive: false,
+                },
+            ]),
+        ),
+        Box::new(
+            SimpleAction::new(
+                "dec-hex-bin",
+                "Decimal/Hex/Binary Conversion",
+                "Convert a number between decimal, hex and binary (param: from, to)",
+                "blockchain",
+                &["decimal", "hex", "binary", "convert"],
+                |input, params| {
+                    let from = params.get("from").and_then(|v| v.as_str()).unwrap_or("dec");
+                    let to = params.get("to").and_then(|v| v.as_str()).unwrap_or("hex");
+                    let s = input.trim();
+                    let n: u128 = match from {
+                        "dec" => s
+                            .parse()
+                            .map_err(|_| ActionError::new("invalid decimal number"))?,
+                        "hex" => u128::from_str_radix(s.trim_start_matches("0x"), 16)
+                            .map_err(|_| ActionError::new("invalid hex number"))?,
+                        "bin" => u128::from_str_radix(s.trim_start_matches("0b"), 2)
+                            .map_err(|_| ActionError::new("invalid binary number"))?,
+                        _ => return Err(ActionError::new(format!("unknown unit: {from}"))),
+                    };
+                    let out = match to {
+                        "dec" => n.to_string(),
+                        "hex" => format!("{n:x}"),
+                        "bin" => format!("{n:b}"),
+                        _ => return Err(ActionError::new(format!("unknown unit: {to}"))),
+                    };
+                    Ok(ActionOutput::new(out))
+                },
+            )
+            .params(vec![
+                ParamSpec {
+                    name: "from",
+                    label: "From base",
+                    description: "Source base",
+                    ty: ParamType::Enum(vec!["dec".into(), "hex".into(), "bin".into()]),
+                    default: Some(serde_json::json!("dec")),
+                    required: false,
+                    min: None,
+                    max: None,
+                    sensitive: false,
+                },
+                ParamSpec {
+                    name: "to",
+                    label: "To base",
+                    description: "Target base",
+                    ty: ParamType::Enum(vec!["dec".into(), "hex".into(), "bin".into()]),
+                    default: Some(serde_json::json!("hex")),
+                    required: false,
+                    min: None,
+                    max: None,
+                    sensitive: false,
+                },
+            ]),
+        ),
     ]
 }
 
@@ -260,6 +340,37 @@ mod tests {
         )
         .unwrap();
         assert_eq!(out, "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed");
+    }
+
+    #[test]
+    fn eth_units_integer_math() {
+        assert_eq!(
+            run(
+                "eth-units",
+                "1.5",
+                serde_json::json!({"from": "eth", "to": "wei"})
+            )
+            .unwrap(),
+            "1500000000000000000"
+        );
+        assert_eq!(
+            run(
+                "eth-units",
+                "1500000000",
+                serde_json::json!({"from": "gwei", "to": "eth"})
+            )
+            .unwrap(),
+            "1.5"
+        );
+        assert_eq!(
+            run(
+                "eth-units",
+                "1.5",
+                serde_json::json!({"from": "eth", "to": "gwei"})
+            )
+            .unwrap(),
+            "1500000000"
+        );
     }
 
     #[test]

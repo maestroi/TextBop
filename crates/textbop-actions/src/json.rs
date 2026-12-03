@@ -1,5 +1,6 @@
 use super::{param_usize, SimpleAction};
 use textbop_core::{Action, ActionError, ActionOutput};
+use textbop_core::{ParamSpec, ParamType};
 
 fn sort_keys(v: &mut serde_json::Value) {
     match v {
@@ -23,21 +24,34 @@ fn sort_keys(v: &mut serde_json::Value) {
 
 pub fn actions() -> Vec<Box<dyn Action>> {
     vec![
-        Box::new(SimpleAction::new(
-            "json-format",
-            "Format JSON",
-            "Pretty-print JSON with 2-space indent",
-            "json",
-            &["json", "format", "pretty"],
-            |input, params| {
-                let indent = param_usize(params, "indent").unwrap_or(2).min(8);
-                let v: serde_json::Value = serde_json::from_str(input)
-                    .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
-                let mut out = String::new();
-                write_indent(&v, &mut out, indent, 0)?;
-                Ok(ActionOutput::new(out))
-            },
-        )),
+        Box::new(
+            SimpleAction::new(
+                "json-format",
+                "Format JSON",
+                "Pretty-print JSON with 2-space indent",
+                "json",
+                &["json", "format", "pretty"],
+                |input, params| {
+                    let indent = param_usize(params, "indent").unwrap_or(2).min(8);
+                    let v: serde_json::Value = serde_json::from_str(input)
+                        .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
+                    let mut out = String::new();
+                    write_indent(&v, &mut out, indent, 0)?;
+                    Ok(ActionOutput::new(out))
+                },
+            )
+            .params(vec![ParamSpec {
+                name: "indent",
+                label: "Indent",
+                description: "Indentation spaces (1-8)",
+                ty: ParamType::Int,
+                default: Some(serde_json::json!(2)),
+                required: false,
+                min: Some(1.0),
+                max: Some(8.0),
+                sensitive: false,
+            }]),
+        ),
         Box::new(SimpleAction::new(
             "json-minify",
             "Minify JSON",

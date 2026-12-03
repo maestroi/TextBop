@@ -7,5 +7,5 @@ pub mod action;
 pub mod registry;
 pub mod search;
 
-pub use action::{Action, ActionError, ActionKind, ActionOutput, Params};
+pub use action::{Action, ActionError, ActionKind, ActionOutput, ParamSpec, ParamType, Params};
 pub use registry::Registry;

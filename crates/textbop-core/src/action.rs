@@ -89,6 +89,39 @@ pub trait Action: Send + Sync {
     fn kind(&self) -> ActionKind {
         ActionKind::Transform
     }
+    /// Typed parameter descriptors (empty = no params).
+    fn params(&self) -> Vec<ParamSpec> {
+        Vec::new()
+    }
     /// Run the action. `input` is the text to transform (selection or full text).
     fn run(&self, input: &str, params: &Params) -> Result<ActionOutput, ActionError>;
+}
+
+/// Typed parameter descriptor for an action.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ParamSpec {
+    pub name: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    pub ty: ParamType,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<serde_json::Value>,
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    #[serde(default)]
+    pub sensitive: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum ParamType {
+    String,
+    Multiline,
+    Int,
+    Decimal,
+    Bool,
+    Enum(Vec<String>),
 }

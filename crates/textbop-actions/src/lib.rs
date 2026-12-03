@@ -10,7 +10,7 @@ mod structured;
 mod text;
 mod time;
 
-use textbop_core::{Action, ActionError, ActionKind, ActionOutput, Params};
+use textbop_core::{Action, ActionError, ActionKind, ActionOutput, ParamSpec, Params};
 
 type ActionFn = dyn Fn(&str, &Params) -> Result<ActionOutput, ActionError> + Send + Sync;
 
@@ -24,6 +24,7 @@ pub struct SimpleAction {
     aliases: &'static [&'static str],
     bias: f32,
     kind: ActionKind,
+    params: Vec<ParamSpec>,
     f: Box<ActionFn>,
 }
 
@@ -45,6 +46,7 @@ impl SimpleAction {
             aliases: &[],
             bias: 0.0,
             kind: ActionKind::Transform,
+            params: Vec::new(),
             f: Box::new(f),
         }
     }
@@ -58,6 +60,10 @@ impl SimpleAction {
     }
     pub fn kind(mut self, kind: ActionKind) -> Self {
         self.kind = kind;
+        self
+    }
+    pub fn params(mut self, params: Vec<ParamSpec>) -> Self {
+        self.params = params;
         self
     }
 }
@@ -86,6 +92,9 @@ impl Action for SimpleAction {
     }
     fn kind(&self) -> ActionKind {
         self.kind
+    }
+    fn params(&self) -> Vec<ParamSpec> {
+        self.params.clone()
     }
     fn run(&self, input: &str, params: &Params) -> Result<ActionOutput, ActionError> {
         (self.f)(input, params)
