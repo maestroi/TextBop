@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.2.0
+
+- Editor line numbers
+- Dark/light editor theme wired to settings (Compartment reconfigure)
+- Fix settings persistence (shadowed saveSettings import)
+
+## 0.1.0 (released 2026-12-04)
 
 - Core engine: Action trait, Registry, fuzzy search
 - 86 built-in actions across 9 groups
