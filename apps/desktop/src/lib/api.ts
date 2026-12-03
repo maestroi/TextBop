@@ -34,6 +34,12 @@ export async function runAction(id: string, input: string, params: Record<string
   return invoke<ActionResult>("run_action", { id, input, params });
 }
 
-export async function runScript(source: string, fullText: string, selection: string | null): Promise<ScriptResult> {
-  return invoke<ScriptResult>("run_script", { source, fullText, selection });
+export async function runScript(
+  source: string,
+  fullText: string,
+  selectionStart: number | null,
+  selectionEnd: number | null,
+  caret: number | null,
+): Promise<ScriptResult> {
+  return invoke<ScriptResult>("run_script", { source, fullText, selectionStart, selectionEnd, caret });
 }

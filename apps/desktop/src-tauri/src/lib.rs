@@ -76,12 +76,22 @@ fn run_action(
 fn run_script(
     source: String,
     full_text: String,
-    selection: Option<String>,
+    selection_start: Option<usize>,
+    selection_end: Option<usize>,
+    caret: Option<usize>,
 ) -> Result<serde_json::Value, String> {
+    let selection = match (selection_start, selection_end) {
+        (Some(s), Some(e)) => Some((s, e)),
+        _ => None,
+    };
+    let input = textbop_scripting::ScriptInput {
+        full_text: &full_text,
+        selection,
+        caret: caret.unwrap_or(full_text.len()),
+    };
     let out = textbop_scripting::run_script(
         &source,
-        &full_text,
-        selection.as_deref(),
+        &input,
         std::time::Duration::from_secs(2),
         64 * 1024 * 1024,
     )

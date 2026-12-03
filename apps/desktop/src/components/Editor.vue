@@ -87,14 +87,30 @@ function getSelection(): string | null {
   const sel = view.state.selection.main;
   return sel.empty ? null : view.state.sliceDoc(sel.from, sel.to);
 }
+function getSelectionRange(): { from: number; to: number } | null {
+  if (!view) return null;
+  const sel = view.state.selection.main;
+  return sel.empty ? null : { from: sel.from, to: sel.to };
+}
+function getCaret(): number {
+  if (!view) return 0;
+  return view.state.selection.main.head;
+}
+function getDoc(): string {
+  return view?.state.doc.toString() ?? "";
+}
 function replaceSelection(text: string) {
   if (!view) return;
   const sel = view.state.selection.main;
   view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length } });
 }
+function applyRange(from: number, to: number, text: string) {
+  if (!view) return;
+  view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
+}
 function focus() { view?.focus(); }
 
-defineExpose({ getView, getSelection, replaceSelection, focus });
+defineExpose({ getView, getSelection, getSelectionRange, getCaret, getDoc, replaceSelection, applyRange, focus });
 
 onBeforeUnmount(() => { view?.destroy(); view = null; });
 </script>
