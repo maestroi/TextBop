@@ -35,22 +35,25 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                     &serde_json::to_value(v)
                         .map_err(|e| ActionError::new(format!("JSON conversion failed: {e}")))?,
                 )
-                .unwrap();
+                .map_err(|e| ActionError::new(format!("JSON conversion failed: {e}")))?;
                 Ok(ActionOutput::new(json))
             },
         )),
-        Box::new(SimpleAction::new(
-            "yaml-validate",
-            "Validate YAML",
-            "Check that input is valid YAML",
-            "structured",
-            &["yaml", "validate"],
-            |input, _| {
-                let _: serde_yaml::Value = serde_yaml::from_str(input)
-                    .map_err(|e| ActionError::new(format!("invalid YAML: {e}")))?;
-                Ok(ActionOutput::new("valid YAML"))
-            },
-        )),
+        Box::new(
+            SimpleAction::new(
+                "yaml-validate",
+                "Validate YAML",
+                "Check that input is valid YAML",
+                "structured",
+                &["yaml", "validate"],
+                |input, _| {
+                    let _: serde_yaml::Value = serde_yaml::from_str(input)
+                        .map_err(|e| ActionError::new(format!("invalid YAML: {e}")))?;
+                    Ok(ActionOutput::new(input).with_info("valid YAML"))
+                },
+            )
+            .kind(textbop_core::ActionKind::Validator),
+        ),
         Box::new(SimpleAction::new(
             "yaml-format",
             "Format YAML",
@@ -119,7 +122,8 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                     rows.push(serde_json::Value::Object(obj));
                 }
                 Ok(ActionOutput::new(
-                    serde_json::to_string_pretty(&rows).unwrap(),
+                    serde_json::to_string_pretty(&rows)
+                        .map_err(|e| ActionError::new(format!("JSON conversion failed: {e}")))?,
                 ))
             },
         )),
@@ -166,7 +170,9 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let bytes = wtr
                     .into_inner()
                     .map_err(|e| ActionError::new(format!("CSV error: {e}")))?;
-                Ok(ActionOutput::new(String::from_utf8(bytes).unwrap()))
+                String::from_utf8(bytes)
+                    .map(ActionOutput::new)
+                    .map_err(|e| ActionError::new(format!("CSV error: {e}")))
             },
         )),
         Box::new(SimpleAction::new(
@@ -222,7 +228,9 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let bytes = wtr
                     .into_inner()
                     .map_err(|e| ActionError::new(format!("CSV error: {e}")))?;
-                Ok(ActionOutput::new(String::from_utf8(bytes).unwrap()))
+                String::from_utf8(bytes)
+                    .map(ActionOutput::new)
+                    .map_err(|e| ActionError::new(format!("CSV error: {e}")))
             },
         )),
         Box::new(SimpleAction::new(
@@ -242,13 +250,13 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                         Ok(quick_xml::events::Event::Start(e)) => {
                             out.push_str(&"  ".repeat(depth));
                             out.push('<');
-                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap());
+                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap_or(""));
                             for attr in e.attributes().flatten() {
                                 out.push(' ');
-                                out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap());
+                                out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap_or(""));
                                 out.push('=');
                                 out.push('"');
-                                out.push_str(std::str::from_utf8(&attr.value).unwrap());
+                                out.push_str(std::str::from_utf8(&attr.value).unwrap_or(""));
                                 out.push('"');
                             }
                             out.push_str(">\n");
@@ -257,13 +265,13 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                         Ok(quick_xml::events::Event::Empty(e)) => {
                             out.push_str(&"  ".repeat(depth));
                             out.push('<');
-                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap());
+                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap_or(""));
                             for attr in e.attributes().flatten() {
                                 out.push(' ');
-                                out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap());
+                                out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap_or(""));
                                 out.push('=');
                                 out.push('"');
-                                out.push_str(std::str::from_utf8(&attr.value).unwrap());
+                                out.push_str(std::str::from_utf8(&attr.value).unwrap_or(""));
                                 out.push('"');
                             }
                             out.push_str("/>\n");
@@ -273,7 +281,7 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                             out.push_str(&"  ".repeat(depth));
                             out.push('<');
                             out.push('/');
-                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap());
+                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap_or(""));
                             out.push_str(">\n");
                         }
                         Ok(quick_xml::events::Event::Text(e)) => {
@@ -300,40 +308,43 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 Ok(ActionOutput::new(out.trim_end().to_string()))
             },
         )),
-        Box::new(SimpleAction::new(
-            "xml-validate",
-            "Validate XML",
-            "Check that input is valid XML",
-            "structured",
-            &["xml", "validate"],
-            |input, _| {
-                let mut reader = quick_xml::Reader::from_str(input);
-                let mut buf = Vec::new();
-                let mut stack: Vec<String> = Vec::new();
-                loop {
-                    match reader.read_event_into(&mut buf) {
-                        Ok(quick_xml::events::Event::Start(e)) => {
-                            stack.push(String::from_utf8_lossy(e.name().as_ref()).into_owned())
-                        }
-                        Ok(quick_xml::events::Event::Empty(_)) => {}
-                        Ok(quick_xml::events::Event::End(e)) => {
-                            let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
-                            if stack.pop().as_deref() != Some(name.as_str()) {
-                                return err("invalid XML: mismatched closing tag");
+        Box::new(
+            SimpleAction::new(
+                "xml-validate",
+                "Validate XML",
+                "Check that input is valid XML",
+                "structured",
+                &["xml", "validate"],
+                |input, _| {
+                    let mut reader = quick_xml::Reader::from_str(input);
+                    let mut buf = Vec::new();
+                    let mut stack: Vec<String> = Vec::new();
+                    loop {
+                        match reader.read_event_into(&mut buf) {
+                            Ok(quick_xml::events::Event::Start(e)) => {
+                                stack.push(String::from_utf8_lossy(e.name().as_ref()).into_owned())
                             }
+                            Ok(quick_xml::events::Event::Empty(_)) => {}
+                            Ok(quick_xml::events::Event::End(e)) => {
+                                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                                if stack.pop().as_deref() != Some(name.as_str()) {
+                                    return err("invalid XML: mismatched closing tag");
+                                }
+                            }
+                            Ok(quick_xml::events::Event::Eof) => break,
+                            Ok(_) => {}
+                            Err(e) => return err(format!("invalid XML: {e}")),
                         }
-                        Ok(quick_xml::events::Event::Eof) => break,
-                        Ok(_) => {}
-                        Err(e) => return err(format!("invalid XML: {e}")),
+                        buf.clear();
                     }
-                    buf.clear();
-                }
-                if !stack.is_empty() {
-                    return err("invalid XML: unclosed tag");
-                }
-                Ok(ActionOutput::new("valid XML"))
-            },
-        )),
+                    if !stack.is_empty() {
+                        return err("invalid XML: unclosed tag");
+                    }
+                    Ok(ActionOutput::new(input).with_info("valid XML"))
+                },
+            )
+            .kind(textbop_core::ActionKind::Validator),
+        ),
         Box::new(SimpleAction::new(
             "jsonpath",
             "JSONPath Extract",

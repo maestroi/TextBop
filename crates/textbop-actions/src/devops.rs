@@ -51,7 +51,7 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 }
                 Ok(ActionOutput::new(out).with_warning("Decoding is NOT signature verification"))
             },
-        )),
+        ).kind(textbop_core::ActionKind::Inspector)),
         Box::new(SimpleAction::new(
             "url-parse",
             "Parse URL",
@@ -142,9 +142,9 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                     .trim()
                     .parse()
                     .map_err(|_| ActionError::new("invalid IP address"))?;
-                Ok(ActionOutput::new(format!("valid {ip}")))
+                Ok(ActionOutput::new(input).with_info(format!("valid {ip}")))
             },
-        )),
+        ).kind(textbop_core::ActionKind::Validator)),
         Box::new(SimpleAction::new(
             "cidr-calc",
             "CIDR Network Calculation",
@@ -282,8 +282,10 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                     return Err(ActionError::new("missing END CERTIFICATE marker"));
                 }
                 let pem = trimmed.to_string();
-                let (_, rest) = pem.split_once("-----BEGIN CERTIFICATE-----").unwrap();
-                let (b64, _) = rest.split_once("-----END CERTIFICATE-----").unwrap();
+                let (_, rest) = pem.split_once("-----BEGIN CERTIFICATE-----")
+                    .ok_or_else(|| ActionError::new("missing BEGIN CERTIFICATE marker"))?;
+                let (b64, _) = rest.split_once("-----END CERTIFICATE-----")
+                    .ok_or_else(|| ActionError::new("missing END CERTIFICATE marker"))?;
                 let der = base64::Engine::decode(
                     &base64::engine::general_purpose::STANDARD,
                     b64.replace(char::is_whitespace, ""),
@@ -291,9 +293,9 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 .map_err(|e| ActionError::new(format!("invalid PEM base64: {e}")))?;
                 let _cert = x509_parser::parse_x509_certificate(&der)
                     .map_err(|e| ActionError::new(format!("invalid certificate: {e}")))?;
-                Ok(ActionOutput::new("valid PEM certificate"))
+                Ok(ActionOutput::new(input).with_info("valid PEM certificate"))
             },
-        )),
+        ).kind(textbop_core::ActionKind::Validator)),
         Box::new(SimpleAction::new(
             "x509-inspect",
             "Inspect X.509 Certificate",
@@ -323,7 +325,7 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let serial = cert.serial.to_string();
                 Ok(ActionOutput::new(format!("subject: {subject}\nissuer: {issuer}\nserial: {serial}\nnot before: {not_before}\nnot after: {not_after}")))
             },
-        )),
+        ).kind(textbop_core::ActionKind::Inspector)),
         Box::new(SimpleAction::new(
             "ssh-key-inspect",
             "Inspect SSH Public Key",
@@ -345,7 +347,7 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let comment = parts.get(2).copied().unwrap_or("");
                 Ok(ActionOutput::new(format!("type: {key_type}\nfingerprint (SHA256): {fingerprint}\ncomment: {comment}\nkey bytes: {}", key_bytes.len())))
             },
-        )),
+        ).kind(textbop_core::ActionKind::Inspector)),
     ]
 }
 

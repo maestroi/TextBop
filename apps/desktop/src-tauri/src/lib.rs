@@ -10,6 +10,7 @@ struct ActionInfo {
     tags: Vec<String>,
     aliases: Vec<String>,
     bias: f32,
+    kind: String,
 }
 
 #[derive(Serialize)]
@@ -17,6 +18,16 @@ struct ActionResult {
     text: String,
     info: Option<String>,
     warnings: Vec<String>,
+    kind: String,
+}
+
+fn kind_str(k: textbop_core::ActionKind) -> &'static str {
+    match k {
+        textbop_core::ActionKind::Transform => "transform",
+        textbop_core::ActionKind::Generator => "generator",
+        textbop_core::ActionKind::Validator => "validator",
+        textbop_core::ActionKind::Inspector => "inspector",
+    }
 }
 
 fn registry() -> textbop_core::Registry {
@@ -36,6 +47,7 @@ fn list_actions() -> Vec<ActionInfo> {
             tags: a.tags().iter().map(|s| s.to_string()).collect(),
             aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
             bias: a.bias(),
+            kind: kind_str(a.kind()).to_string(),
         })
         .collect()
 }
@@ -53,6 +65,7 @@ fn search_actions(query: String, limit: Option<usize>) -> Vec<ActionInfo> {
             tags: a.tags().iter().map(|s| s.to_string()).collect(),
             aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
             bias: a.bias(),
+            kind: kind_str(a.kind()).to_string(),
         })
         .collect()
 }
@@ -69,6 +82,12 @@ fn run_action(
         text: out.text,
         info: out.info,
         warnings: out.warnings,
+        kind: kind_str(
+            reg.get(&id)
+                .map(|a| a.kind())
+                .unwrap_or(textbop_core::ActionKind::Transform),
+        )
+        .to_string(),
     })
 }
 

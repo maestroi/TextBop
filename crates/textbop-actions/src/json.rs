@@ -30,11 +30,11 @@ pub fn actions() -> Vec<Box<dyn Action>> {
             "json",
             &["json", "format", "pretty"],
             |input, params| {
-                let indent = param_usize(params, "indent").unwrap_or(2);
+                let indent = param_usize(params, "indent").unwrap_or(2).min(8);
                 let v: serde_json::Value = serde_json::from_str(input)
                     .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
                 let mut out = String::new();
-                write_indent(&v, &mut out, indent, 0);
+                write_indent(&v, &mut out, indent, 0)?;
                 Ok(ActionOutput::new(out))
             },
         )),
@@ -47,29 +47,34 @@ pub fn actions() -> Vec<Box<dyn Action>> {
             |input, _| {
                 let v: serde_json::Value = serde_json::from_str(input)
                     .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
-                Ok(ActionOutput::new(serde_json::to_string(&v).unwrap()))
+                serde_json::to_string(&v)
+                    .map(ActionOutput::new)
+                    .map_err(|e| ActionError::new(e.to_string()))
             },
         )),
-        Box::new(SimpleAction::new(
-            "json-validate",
-            "Validate JSON",
-            "Check that input is valid JSON",
-            "json",
-            &["json", "validate", "check"],
-            |input, _| {
-                let v: serde_json::Value = serde_json::from_str(input)
-                    .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
-                let kind = match v {
-                    serde_json::Value::Object(_) => "object",
-                    serde_json::Value::Array(_) => "array",
-                    serde_json::Value::String(_) => "string",
-                    serde_json::Value::Number(_) => "number",
-                    serde_json::Value::Bool(_) => "boolean",
-                    serde_json::Value::Null => "null",
-                };
-                Ok(ActionOutput::new(format!("valid JSON ({kind})")))
-            },
-        )),
+        Box::new(
+            SimpleAction::new(
+                "json-validate",
+                "Validate JSON",
+                "Check that input is valid JSON",
+                "json",
+                &["json", "validate", "check"],
+                |input, _| {
+                    let v: serde_json::Value = serde_json::from_str(input)
+                        .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
+                    let kind = match v {
+                        serde_json::Value::Object(_) => "object",
+                        serde_json::Value::Array(_) => "array",
+                        serde_json::Value::String(_) => "string",
+                        serde_json::Value::Number(_) => "number",
+                        serde_json::Value::Bool(_) => "boolean",
+                        serde_json::Value::Null => "null",
+                    };
+                    Ok(ActionOutput::new(input).with_info(format!("valid JSON ({kind})")))
+                },
+            )
+            .kind(textbop_core::ActionKind::Validator),
+        ),
         Box::new(SimpleAction::new(
             "json-sort-keys",
             "Sort JSON Keys",
@@ -80,7 +85,9 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let mut v: serde_json::Value = serde_json::from_str(input)
                     .map_err(|e| ActionError::new(format!("invalid JSON: {e}")))?;
                 sort_keys(&mut v);
-                Ok(ActionOutput::new(serde_json::to_string_pretty(&v).unwrap()))
+                serde_json::to_string_pretty(&v)
+                    .map(ActionOutput::new)
+                    .map_err(|e| ActionError::new(e.to_string()))
             },
         )),
         Box::new(SimpleAction::new(
@@ -89,7 +96,11 @@ pub fn actions() -> Vec<Box<dyn Action>> {
             "Escape a string as a JSON string literal",
             "json",
             &["json", "escape"],
-            |input, _| Ok(ActionOutput::new(serde_json::to_string(input).unwrap())),
+            |input, _| {
+                serde_json::to_string(input)
+                    .map(ActionOutput::new)
+                    .map_err(|e| ActionError::new(e.to_string()))
+            },
         )),
         Box::new(SimpleAction::new(
             "json-unescape",
@@ -106,22 +117,32 @@ pub fn actions() -> Vec<Box<dyn Action>> {
     ]
 }
 
-fn write_indent(v: &serde_json::Value, out: &mut String, indent: usize, depth: usize) {
+fn write_indent(
+    v: &serde_json::Value,
+    out: &mut String,
+    indent: usize,
+    depth: usize,
+) -> Result<(), ActionError> {
+    if depth > 200 {
+        return Err(ActionError::new("JSON nesting too deep"));
+    }
     let pad = " ".repeat(indent * depth);
     let pad1 = " ".repeat(indent * (depth + 1));
     match v {
         serde_json::Value::Object(map) => {
             if map.is_empty() {
                 out.push_str("{}");
-                return;
+                return Ok(());
             }
             out.push_str("{\n");
             let entries: Vec<(&String, &serde_json::Value)> = map.iter().collect();
             for (i, (k, val)) in entries.iter().enumerate() {
                 out.push_str(&pad1);
-                out.push_str(&serde_json::to_string(k).unwrap());
+                out.push_str(
+                    &serde_json::to_string(k).map_err(|e| ActionError::new(e.to_string()))?,
+                );
                 out.push_str(": ");
-                write_indent(val, out, indent, depth + 1);
+                write_indent(val, out, indent, depth + 1)?;
                 if i + 1 < entries.len() {
                     out.push(',');
                 }
@@ -129,16 +150,17 @@ fn write_indent(v: &serde_json::Value, out: &mut String, indent: usize, depth: u
             }
             out.push_str(&pad);
             out.push('}');
+            Ok(())
         }
         serde_json::Value::Array(arr) => {
             if arr.is_empty() {
                 out.push_str("[]");
-                return;
+                return Ok(());
             }
             out.push_str("[\n");
             for (i, val) in arr.iter().enumerate() {
                 out.push_str(&pad1);
-                write_indent(val, out, indent, depth + 1);
+                write_indent(val, out, indent, depth + 1)?;
                 if i + 1 < arr.len() {
                     out.push(',');
                 }
@@ -146,8 +168,12 @@ fn write_indent(v: &serde_json::Value, out: &mut String, indent: usize, depth: u
             }
             out.push_str(&pad);
             out.push(']');
+            Ok(())
         }
-        other => out.push_str(&other.to_string()),
+        other => {
+            out.push_str(&other.to_string());
+            Ok(())
+        }
     }
 }
 

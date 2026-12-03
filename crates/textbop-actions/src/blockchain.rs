@@ -34,10 +34,6 @@ pub fn actions() -> Vec<Box<dyn Action>> {
             "blockchain",
             &["solana", "sol", "lamports"],
             |input, _| {
-                let sol: f64 = input
-                    .trim()
-                    .parse()
-                    .map_err(|_| ActionError::new("invalid SOL amount"))?;
                 // Use integer arithmetic: parse as decimal string to avoid float error.
                 let s = input.trim();
                 let (whole, frac) = s.split_once('.').unwrap_or((s, ""));
@@ -53,8 +49,7 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                         .parse()
                         .map_err(|_| ActionError::new("invalid SOL amount"))?
                 };
-                let lamports = whole * 1_000_000_000u64 + frac_val;
-                let _ = sol;
+                let lamports = whole.saturating_mul(1_000_000_000).saturating_add(frac_val);
                 Ok(ActionOutput::new(lamports.to_string()))
             },
         )),
@@ -80,28 +75,29 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 Ok(ActionOutput::new(out))
             },
         )),
-        Box::new(SimpleAction::new(
-            "solana-pubkey-validate",
-            "Validate Solana Public Key",
-            "Validate Solana Base58 public key encoding and decoded length",
-            "blockchain",
-            &["solana", "pubkey", "validate"],
-            |input, _| {
-                let bytes = bs58::decode(input.trim())
-                    .into_vec()
-                    .map_err(|e| ActionError::new(format!("invalid Base58: {e}")))?;
-                if bytes.len() != 32 {
-                    return Err(ActionError::new(format!(
-                        "invalid Solana public key: expected 32 bytes, got {}",
-                        bytes.len()
-                    )));
-                }
-                Ok(ActionOutput::new(format!(
-                    "valid Solana public key ({} bytes)",
-                    bytes.len()
-                )))
-            },
-        )),
+        Box::new(
+            SimpleAction::new(
+                "solana-pubkey-validate",
+                "Validate Solana Public Key",
+                "Validate Solana Base58 public key encoding and decoded length",
+                "blockchain",
+                &["solana", "pubkey", "validate"],
+                |input, _| {
+                    let bytes = bs58::decode(input.trim())
+                        .into_vec()
+                        .map_err(|e| ActionError::new(format!("invalid Base58: {e}")))?;
+                    if bytes.len() != 32 {
+                        return Err(ActionError::new(format!(
+                            "invalid Solana public key: expected 32 bytes, got {}",
+                            bytes.len()
+                        )));
+                    }
+                    Ok(ActionOutput::new(input)
+                        .with_info(format!("valid Solana public key ({} bytes)", bytes.len())))
+                },
+            )
+            .kind(textbop_core::ActionKind::Validator),
+        ),
         Box::new(SimpleAction::new(
             "solana-pubkey-to-hex",
             "Solana Pubkey to Hex",
@@ -127,27 +123,30 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 Ok(ActionOutput::new(bs58::encode(bytes).into_string()))
             },
         )),
-        Box::new(SimpleAction::new(
-            "eth-address-validate",
-            "Validate Ethereum Address",
-            "Validate Ethereum address format",
-            "blockchain",
-            &["ethereum", "address", "validate"],
-            |input, _| {
-                let addr = input.trim();
-                if addr.len() != 42 || !addr.starts_with("0x") {
-                    return Err(ActionError::new(
-                        "invalid Ethereum address: expected 0x + 40 hex chars",
-                    ));
-                }
-                if !addr[2..].chars().all(|c| c.is_ascii_hexdigit()) {
-                    return Err(ActionError::new(
-                        "invalid Ethereum address: non-hex characters",
-                    ));
-                }
-                Ok(ActionOutput::new("valid Ethereum address"))
-            },
-        )),
+        Box::new(
+            SimpleAction::new(
+                "eth-address-validate",
+                "Validate Ethereum Address",
+                "Validate Ethereum address format",
+                "blockchain",
+                &["ethereum", "address", "validate"],
+                |input, _| {
+                    let addr = input.trim();
+                    if addr.len() != 42 || !addr.starts_with("0x") {
+                        return Err(ActionError::new(
+                            "invalid Ethereum address: expected 0x + 40 hex chars",
+                        ));
+                    }
+                    if !addr[2..].chars().all(|c| c.is_ascii_hexdigit()) {
+                        return Err(ActionError::new(
+                            "invalid Ethereum address: non-hex characters",
+                        ));
+                    }
+                    Ok(ActionOutput::new(input).with_info("valid Ethereum address"))
+                },
+            )
+            .kind(textbop_core::ActionKind::Validator),
+        ),
         Box::new(SimpleAction::new(
             "eth-checksum",
             "Ethereum Checksum",

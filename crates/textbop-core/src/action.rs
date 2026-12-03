@@ -57,6 +57,19 @@ impl fmt::Display for ActionError {
 
 impl std::error::Error for ActionError {}
 
+/// Classification of an action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ActionKind {
+    /// Transforms the input text.
+    Transform,
+    /// Generates new content (no meaningful input).
+    Generator,
+    /// Validates input; must not replace the document.
+    Validator,
+    /// Inspects input and reports; must not replace the document.
+    Inspector,
+}
+
 /// A single transformation or inspection action.
 pub trait Action: Send + Sync {
     /// Stable identifier, e.g. "json-format".
@@ -71,6 +84,10 @@ pub trait Action: Send + Sync {
     /// Positive values rank higher in search results.
     fn bias(&self) -> f32 {
         0.0
+    }
+    /// Classification of the action.
+    fn kind(&self) -> ActionKind {
+        ActionKind::Transform
     }
     /// Run the action. `input` is the text to transform (selection or full text).
     fn run(&self, input: &str, params: &Params) -> Result<ActionOutput, ActionError>;

@@ -86,14 +86,19 @@ impl<'a> ScriptInput<'a> {
     pub fn validate(&self) -> Result<(), String> {
         let len = self.full_text.len();
         if self.caret > len {
-            return Err(format!("caret offset {caret} out of range (len {len})", caret = self.caret));
+            return Err(format!(
+                "caret offset {caret} out of range (len {len})",
+                caret = self.caret
+            ));
         }
         if !self.full_text.is_char_boundary(self.caret) {
             return Err("caret offset is not a char boundary".to_string());
         }
         if let Some((s, e)) = self.selection {
             if s > e || e > len {
-                return Err(format!("selection range ({s}, {e}) out of range (len {len})"));
+                return Err(format!(
+                    "selection range ({s}, {e}) out of range (len {len})"
+                ));
             }
             if !self.full_text.is_char_boundary(s) || !self.full_text.is_char_boundary(e) {
                 return Err("selection offsets are not char boundaries".to_string());
@@ -163,9 +168,7 @@ pub fn run_script(
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
     let ctx = rquickjs::Context::full(&runtime).map_err(|e| ScriptError::Js(e.to_string()))?;
 
-    let selection_text = input
-        .selection
-        .map(|(s, e)| &input.full_text[s..e]);
+    let selection_text = input.selection.map(|(s, e)| &input.full_text[s..e]);
 
     let out: serde_json::Value = ctx.with(|c| -> Result<serde_json::Value, ScriptError> {
         let globals = c.globals();
@@ -196,15 +199,27 @@ pub fn run_script(
 
     let info: Vec<String> = out["info"]
         .as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
     let errors: Vec<String> = out["errors"]
         .as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
     let inserted: Vec<String> = out["inserted"]
         .as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
 
     let full = input.full_text;
@@ -380,7 +395,10 @@ function main(state) { state.fullText = state.fullText + "!"; }"#;
 function main(state) { state.fullText = state.fullText; }"#;
         let input = ScriptInput::new("__fullTextInit __selectionInit __caretInit");
         let out = run(src, &input).unwrap();
-        assert_eq!(out.text.as_deref(), Some("__fullTextInit __selectionInit __caretInit"));
+        assert_eq!(
+            out.text.as_deref(),
+            Some("__fullTextInit __selectionInit __caretInit")
+        );
     }
 
     #[test]
@@ -395,7 +413,13 @@ function main(state) { state.fullText = "changed"; throw new Error("boom"); }"#;
     fn timeout_fires() {
         let src = r#"/** { "api":1, "name":"T" } **/
 function main(state) { while(true){} }"#;
-        let err = run_script(src, &ScriptInput::new("x"), Duration::from_millis(200), 64 * 1024 * 1024).unwrap_err();
+        let err = run_script(
+            src,
+            &ScriptInput::new("x"),
+            Duration::from_millis(200),
+            64 * 1024 * 1024,
+        )
+        .unwrap_err();
         assert!(matches!(err, ScriptError::Timeout | ScriptError::Js(_)));
     }
 

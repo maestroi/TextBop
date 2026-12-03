@@ -10,7 +10,7 @@ mod structured;
 mod text;
 mod time;
 
-use textbop_core::{Action, ActionError, ActionOutput, Params};
+use textbop_core::{Action, ActionError, ActionKind, ActionOutput, Params};
 
 type ActionFn = dyn Fn(&str, &Params) -> Result<ActionOutput, ActionError> + Send + Sync;
 
@@ -23,6 +23,7 @@ pub struct SimpleAction {
     tags: &'static [&'static str],
     aliases: &'static [&'static str],
     bias: f32,
+    kind: ActionKind,
     f: Box<ActionFn>,
 }
 
@@ -43,6 +44,7 @@ impl SimpleAction {
             tags,
             aliases: &[],
             bias: 0.0,
+            kind: ActionKind::Transform,
             f: Box::new(f),
         }
     }
@@ -52,6 +54,10 @@ impl SimpleAction {
     }
     pub fn bias(mut self, bias: f32) -> Self {
         self.bias = bias;
+        self
+    }
+    pub fn kind(mut self, kind: ActionKind) -> Self {
+        self.kind = kind;
         self
     }
 }
@@ -77,6 +83,9 @@ impl Action for SimpleAction {
     }
     fn bias(&self) -> f32 {
         self.bias
+    }
+    fn kind(&self) -> ActionKind {
+        self.kind
     }
     fn run(&self, input: &str, params: &Params) -> Result<ActionOutput, ActionError> {
         (self.f)(input, params)

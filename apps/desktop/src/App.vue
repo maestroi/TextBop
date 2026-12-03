@@ -80,6 +80,12 @@ async function run(id: string) {
       statusKind.value = "err";
       return;
     }
+    if (res.kind === "validator" || res.kind === "inspector") {
+      status.value = `${id}: ${res.info ?? "ok"}`;
+      statusKind.value = "ok";
+      if (res.info) showToast(res.info, "ok");
+      return;
+    }
     applyResult(snapshot, res);
     status.value = `${id}: done`;
     statusKind.value = "ok";

@@ -8,12 +8,14 @@ export interface ActionInfo {
   tags: string[];
   aliases: string[];
   bias: number;
+  kind: string;
 }
 
 export interface ActionResult {
   text: string;
   info: string | null;
   warnings: string[];
+  kind: string;
 }
 
 export interface ScriptResult {
