@@ -6,9 +6,13 @@ import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, type ActionInfo, type ActionResult } from "./lib/api";
 import { loadSettings, saveSettings as persistSettings, type Settings } from "./lib/settings";
 import { isStale, type TransformSnapshot } from "./lib/transform";
+import { diffLines, type DiffLine } from "./lib/diff";
+import { detectFormat } from "./lib/detect";
 
-const text = ref("");
-const selection = ref<string | null>(null);
+interface Tab { id: string; title: string; text: string; revision: number; }
+
+const tabs = ref<Tab[]>([{ id: "t1", title: "Scratch", text: "", revision: 0 }]);
+const activeTabId = ref("t1");
 const actions = ref<ActionInfo[]>([]);
 const paletteOpen = ref(false);
 const settingsOpen = ref(false);
@@ -18,13 +22,29 @@ const statusKind = ref<"ok" | "err" | "info">("info");
 const toast = ref<{ msg: string; kind: "ok" | "err" } | null>(null);
 const editorRef = ref<InstanceType<typeof Editor> | null>(null);
 const busy = ref(false);
-const docRevision = ref(0);
 const requestCounter = ref(0);
 const staleResult = ref<{ snapshot: TransformSnapshot; result: ActionResult } | null>(null);
+const diffPreview = ref<{ snapshot: TransformSnapshot; result: ActionResult; lines: DiffLine[] } | null>(null);
+const recents = ref<string[]>(loadRecents());
+const favorites = ref<string[]>(loadFavorites());
+const lastActionId = ref<string | null>(null);
 let toastTimer: number | undefined;
+let tabCounter = 1;
 
+const activeTab = computed(() => tabs.value.find((t) => t.id === activeTabId.value) ?? tabs.value[0]);
+const text = computed(() => activeTab.value.text);
 const chars = computed(() => text.value.length);
 const lines = computed(() => text.value.split("\n").length);
+const format = computed(() => detectFormat(text.value));
+
+function loadRecents(): string[] {
+  try { return JSON.parse(localStorage.getItem("textbop.recents") ?? "[]"); } catch { return []; }
+}
+function loadFavorites(): string[] {
+  try { return JSON.parse(localStorage.getItem("textbop.favorites") ?? "[]"); } catch { return []; }
+}
+function persistRecents() { localStorage.setItem("textbop.recents", JSON.stringify(recents.value.slice(0, 8))); }
+function persistFavorites() { localStorage.setItem("textbop.favorites", JSON.stringify(favorites.value)); }
 
 function showToast(msg: string, kind: "ok" | "err" = "ok") {
   toast.value = { msg, kind };
@@ -32,9 +52,7 @@ function showToast(msg: string, kind: "ok" | "err" = "ok") {
   toastTimer = window.setTimeout(() => { toast.value = null; }, 2200);
 }
 
-function applyTheme() {
-  document.documentElement.dataset.theme = settings.value.theme;
-}
+function applyTheme() { document.documentElement.dataset.theme = settings.value.theme; }
 
 function togglePalette() { paletteOpen.value = !paletteOpen.value; }
 
@@ -48,7 +66,7 @@ function captureSnapshot(): TransformSnapshot | null {
   return {
     requestId: ++requestCounter.value,
     actionId: "",
-    docRevision: docRevision.value,
+    docRevision: activeTab.value.revision,
     input,
     selection: range,
     caret,
@@ -65,8 +83,19 @@ function applyResult(snapshot: TransformSnapshot, result: ActionResult) {
   }
 }
 
+function recordRecent(id: string) {
+  recents.value = [id, ...recents.value.filter((r) => r !== id)].slice(0, 8);
+  persistRecents();
+}
+
+function toggleFavorite(id: string) {
+  if (favorites.value.includes(id)) favorites.value = favorites.value.filter((f) => f !== id);
+  else favorites.value = [...favorites.value, id];
+  persistFavorites();
+}
+
 async function run(id: string) {
-  if (busy.value) return; // protection against overlapping transformations
+  if (busy.value) return;
   paletteOpen.value = false;
   const snapshot = captureSnapshot();
   if (!snapshot) return;
@@ -74,7 +103,7 @@ async function run(id: string) {
   busy.value = true;
   try {
     const res = await runAction(id, snapshot.input);
-    if (isStale(snapshot, docRevision.value)) {
+    if (isStale(snapshot, activeTab.value.revision)) {
       staleResult.value = { snapshot, result: res };
       status.value = `${id}: document changed during execution`;
       statusKind.value = "err";
@@ -84,6 +113,14 @@ async function run(id: string) {
       status.value = `${id}: ${res.info ?? "ok"}`;
       statusKind.value = "ok";
       if (res.info) showToast(res.info, "ok");
+      recordRecent(id);
+      lastActionId.value = id;
+      return;
+    }
+    recordRecent(id);
+    lastActionId.value = id;
+    if (res.text !== snapshot.input && settings.value.diffPreview) {
+      diffPreview.value = { snapshot, result: res, lines: diffLines(snapshot.input, res.text) };
       return;
     }
     applyResult(snapshot, res);
@@ -92,13 +129,27 @@ async function run(id: string) {
     if (res.info) showToast(res.info, "ok");
     if (res.warnings.length) showToast(res.warnings[0], "err");
   } catch (e) {
-    // Preserve original input on failure.
     status.value = `${id}: ${e}`;
     statusKind.value = "err";
     showToast(String(e), "err");
   } finally {
     busy.value = false;
   }
+}
+
+function applyDiff() {
+  if (!diffPreview.value) return;
+  const { snapshot, result } = diffPreview.value;
+  diffPreview.value = null;
+  applyResult(snapshot, result);
+  status.value = `${snapshot.actionId}: done`;
+  statusKind.value = "ok";
+}
+
+function discardDiff() {
+  diffPreview.value = null;
+  status.value = "Diff discarded";
+  statusKind.value = "info";
 }
 
 function applyStale() {
@@ -116,31 +167,91 @@ function discardStale() {
   statusKind.value = "info";
 }
 
-async function copyResult() {
+function copyResult() {
   const sel = editorRef.value?.getSelection();
   const out = sel ?? text.value;
-  try {
-    await navigator.clipboard.writeText(out);
-    showToast("Copied", "ok");
-  } catch {
-    showToast("Clipboard unavailable", "err");
+  navigator.clipboard.writeText(out).then(
+    () => showToast("Copied", "ok"),
+    () => showToast("Clipboard unavailable", "err"),
+  );
+}
+
+function addTab() {
+  tabCounter++;
+  const id = `t${tabCounter}`;
+  tabs.value.push({ id, title: `Tab ${tabCounter}`, text: "", revision: 0 });
+  activeTabId.value = id;
+}
+
+function closeTab(id: string) {
+  if (tabs.value.length <= 1) return;
+  const idx = tabs.value.findIndex((t) => t.id === id);
+  tabs.value.splice(idx, 1);
+  if (activeTabId.value === id) {
+    activeTabId.value = tabs.value[Math.max(0, idx - 1)].id;
   }
+  staleResult.value = null;
+  diffPreview.value = null;
+}
+
+function switchTab(id: string) {
+  if (id === activeTabId.value) return;
+  activeTabId.value = id;
+  staleResult.value = null;
+  diffPreview.value = null;
 }
 
 function onKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); togglePalette(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === ",") { e.preventDefault(); settingsOpen.value = !settingsOpen.value; }
-  else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; }
+  else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (lastActionId.value) run(lastActionId.value); }
+  else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; diffPreview.value = null; }
 }
 
-function onEditorSelection(sel: string | null) { selection.value = sel; }
+let autoRunTimer: number | undefined;
+function onEditorSelection(sel: string | null) {
+  selection.value = sel;
+  if (settings.value.autoRun && lastActionId.value && sel && sel.trim()) {
+    window.clearTimeout(autoRunTimer);
+    autoRunTimer = window.setTimeout(() => run(lastActionId.value!), 300);
+  }
+}
+const selection = ref<string | null>(null);
 
 function onEditorValue(v: string) {
-  text.value = v;
-  docRevision.value++;
+  const tab = activeTab.value;
+  tab.text = v;
+  tab.revision++;
 }
 
 function saveSettings() { persistSettings(settings.value); applyTheme(); }
+
+function exportConfig() {
+  const data = { settings: settings.value, recents: recents.value, favorites: favorites.value };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "textbop-config.json"; a.click();
+  URL.revokeObjectURL(url);
+  showToast("Config exported", "ok");
+}
+
+function importConfig() {
+  const input = document.createElement("input");
+  input.type = "file"; input.accept = "application/json";
+  input.onchange = async () => {
+    const f = input.files?.[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.settings) { settings.value = { ...settings.value, ...data.settings }; saveSettings(); }
+      if (Array.isArray(data.recents)) { recents.value = data.recents; persistRecents(); }
+      if (Array.isArray(data.favorites)) { favorites.value = data.favorites; persistFavorites(); }
+      showToast("Config imported", "ok");
+    } catch { showToast("Invalid config file", "err"); }
+  };
+  input.click();
+}
 
 onMounted(async () => {
   applyTheme();
@@ -151,6 +262,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   window.clearTimeout(toastTimer);
+  window.clearTimeout(autoRunTimer);
 });
 </script>
 
@@ -165,15 +277,37 @@ onBeforeUnmount(() => {
       <span v-if="busy" class="busy">Running…</span>
       <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
     </div>
+    <div class="tabs">
+      <div v-for="t in tabs" :key="t.id" class="tab" :class="{ active: t.id === activeTabId }" @click="switchTab(t.id)">
+        <span class="tab-title">{{ t.title }}</span>
+        <button v-if="tabs.length > 1" class="tab-close" @click.stop="closeTab(t.id)">×</button>
+      </div>
+      <button class="tab-add" @click="addTab">+</button>
+    </div>
     <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
             @update:value="onEditorValue" @selection="onEditorSelection" />
-    <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0"
+    <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
-    <Palette :open="paletteOpen" :actions="actions" @select="run" @close="paletteOpen = false" />
+    <Palette :open="paletteOpen" :actions="actions" :recents="recents" :favorites="favorites"
+             @select="run" @close="paletteOpen = false" @toggle-favorite="toggleFavorite" />
     <div v-if="staleResult" class="stale-panel">
       <span>Document changed during execution.</span>
       <button @click="applyStale">Apply result</button>
       <button @click="discardStale">Discard</button>
+    </div>
+    <div v-if="diffPreview" class="diff-overlay" @click.self="discardDiff">
+      <div class="diff-modal">
+        <h3>Diff preview</h3>
+        <div class="diff-body">
+          <div v-for="(l, i) in diffPreview.lines" :key="i" class="diff-line" :class="l.type">
+            <span class="diff-marker">{{ l.type === "add" ? "+" : l.type === "del" ? "-" : " " }}</span>{{ l.text }}
+          </div>
+        </div>
+        <div class="diff-actions">
+          <button @click="applyDiff">Apply</button>
+          <button @click="discardDiff">Discard</button>
+        </div>
+      </div>
     </div>
     <div v-if="settingsOpen" class="settings-panel">
       <h2>Settings</h2>
@@ -184,7 +318,11 @@ onBeforeUnmount(() => {
       </select>
       <label>Font size</label>
       <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
+      <label class="check"><input type="checkbox" :checked="settings.diffPreview" @change="settings.diffPreview = $event.target.checked; saveSettings()" /> Diff preview before applying</label>
+      <label class="check"><input type="checkbox" :checked="settings.autoRun" @change="settings.autoRun = $event.target.checked; saveSettings()" /> Auto-run on selection</label>
       <div class="row">
+        <button @click="exportConfig">Export config</button>
+        <button @click="importConfig">Import config</button>
         <button @click="settingsOpen = false">Close</button>
       </div>
     </div>

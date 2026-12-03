@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import Fuse from "fuse.js";
 import type { ActionInfo } from "../lib/api";
 
-const props = defineProps<{ open: boolean; actions: ActionInfo[] }>();
-const emit = defineEmits<{ (e: "select", id: string): void; (e: "close"): void }>();
+const props = defineProps<{
+  open: boolean;
+  actions: ActionInfo[];
+  recents: string[];
+  favorites: string[];
+}>();
+const emit = defineEmits<{
+  (e: "select", id: string): void;
+  (e: "close"): void;
+  (e: "toggle-favorite", id: string): void;
+}>();
 
 const query = ref("");
 const active = ref(0);
@@ -17,7 +26,16 @@ const fuse = computed(() => new Fuse(props.actions, {
 }));
 
 const results = computed(() => {
-  if (!query.value.trim()) return props.actions.slice(0, 12);
+  if (!query.value.trim()) {
+    const fav = props.favorites.map((id) => props.actions.find((a) => a.id === id)).filter(Boolean) as ActionInfo[];
+    const rec = props.recents.map((id) => props.actions.find((a) => a.id === id)).filter(Boolean) as ActionInfo[];
+    const seen = new Set<string>();
+    const merged: ActionInfo[] = [];
+    for (const a of [...fav, ...rec]) {
+      if (!seen.has(a.id)) { seen.add(a.id); merged.push(a); }
+    }
+    return merged.slice(0, 12);
+  }
   return fuse.value.search(query.value).slice(0, 12).map((r) => r.item);
 });
 
@@ -32,8 +50,6 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === "Enter") { e.preventDefault(); const r = results.value[active.value]; if (r) emit("select", r.id); }
   else if (e.key === "Escape") { emit("close"); }
 }
-
-onMounted(() => {});
 </script>
 
 <template>
@@ -47,6 +63,8 @@ onMounted(() => {});
             <div class="name">{{ a.name }}</div>
             <div class="desc">{{ a.description }}</div>
           </div>
+          <button class="fav" :class="{ on: favorites.includes(a.id) }" title="Toggle favorite"
+                  @click.stop="emit('toggle-favorite', a.id)">★</button>
           <div class="cat">{{ a.category }}</div>
         </div>
         <div v-if="results.length === 0" class="palette-item"><div class="desc">No matches</div></div>
