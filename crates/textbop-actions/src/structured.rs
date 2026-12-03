@@ -277,8 +277,10 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                             out.push_str(">\n");
                         }
                         Ok(quick_xml::events::Event::Text(e)) => {
-                            let t = e
-                                .unescape()
+                            let raw = e
+                                .decode()
+                                .map_err(|e| ActionError::new(format!("invalid XML text: {e}")))?;
+                            let t = quick_xml::escape::unescape(&raw)
                                 .map_err(|e| ActionError::new(format!("invalid XML text: {e}")))?;
                             if !t.trim().is_empty() {
                                 out.push_str(&"  ".repeat(depth));
