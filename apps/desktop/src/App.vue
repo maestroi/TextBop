@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
+import WorkflowRunner from "./components/WorkflowRunner.vue";
 import Palette from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, type ActionInfo, type ActionResult } from "./lib/api";
@@ -30,6 +31,7 @@ const recents = ref<string[]>(loadRecents());
 const favorites = ref<string[]>(loadFavorites());
 const lastActionId = ref<string | null>(null);
 const scriptOpen = ref(false);
+const workflowOpen = ref(false);
 let toastTimer: number | undefined;
 let tabCounter = 1;
 
@@ -169,14 +171,15 @@ function discardStale() {
   statusKind.value = "info";
 }
 
-function applyScriptResult(text: string) {
+function applyScriptResult(text: string, label = "Script") {
   const ed = editorRef.value;
   if (!ed) return;
   const range = ed.getSelectionRange();
   if (range) ed.applyRange(range.from, range.to, text);
   else ed.applyRange(0, ed.getDoc().length, text);
   scriptOpen.value = false;
-  status.value = "Script applied";
+  workflowOpen.value = false;
+  status.value = `${label} applied`;
   statusKind.value = "ok";
 }
 
@@ -286,6 +289,7 @@ onBeforeUnmount(() => {
       <button @click="togglePalette">Search actions (Ctrl+B)</button>
       <button @click="copyResult">Copy</button>
       <button @click="scriptOpen = true">Script</button>
+      <button @click="workflowOpen = true">Workflow</button>
       <button @click="settingsOpen = !settingsOpen">Settings</button>
       <span class="spacer" />
       <span v-if="busy" class="busy">Running…</span>
@@ -302,6 +306,8 @@ onBeforeUnmount(() => {
             @update:value="onEditorValue" @selection="onEditorSelection" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
+    <WorkflowRunner :open="workflowOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null"
+                    @close="workflowOpen = false" @apply="(t) => applyScriptResult(t, 'Workflow')" />
     <ScriptRunner :open="scriptOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null" :caret="editorRef?.getCaret() ?? 0"
                   @close="scriptOpen = false" @apply="applyScriptResult" />
     <Palette :open="paletteOpen" :actions="actions" :recents="recents" :favorites="favorites"
