@@ -58,9 +58,3 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .toast { position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; z-index: 60; font-size: 13px; }
 .toast.err { border-color: var(--danger); color: var(--danger); }
 .toast.ok { border-color: var(--ok); color: var(--ok); }
-.editor-wrap .cm-gutters { background: var(--panel); color: var(--muted); border-right: 1px solid var(--border); }
-.editor-wrap .cm-lineNumbers .cm-gutterElement { padding: 0 8px 0 10px; }
-.editor-wrap .cm-activeLine { background: var(--panel-2); }
-.editor-wrap .cm-activeLineGutter { background: var(--panel-2); color: var(--text); }
-.editor-wrap .cm-cursor { border-left-color: var(--accent); }
-.editor-wrap .cm-selectionBackground, .editor-wrap .cm-editor.cm-focused .cm-selectionBackground { background: rgba(110,168,254,0.25); }

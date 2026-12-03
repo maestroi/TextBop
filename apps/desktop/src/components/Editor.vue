@@ -5,7 +5,7 @@ import { EditorState } from "@codemirror/state";
 import { json } from "@codemirror/lang-json";
 import { history } from "@codemirror/commands";
 
-const props = defineProps<{ value: string; fontSize: number }>();
+const props = defineProps<{ value: string; fontSize: number; dark: boolean }>();
 const emit = defineEmits<{ (e: "update:value", v: string): void; (e: "selection", sel: string | null): void }>();
 
 const host = ref<HTMLDivElement | null>(null);
@@ -18,7 +18,7 @@ function emitSelection() {
   emit("selection", text);
 }
 
-onMounted(() => {
+function createView() {
   const state = EditorState.create({
     doc: props.value,
     extensions: [
@@ -32,12 +32,14 @@ onMounted(() => {
       EditorView.theme({
         "&": { height: "100%", fontSize: `${props.fontSize}px` },
         ".cm-scroller": { overflow: "auto" },
-      }),
+      }, { dark: props.dark }),
     ],
   });
   view = new EditorView({ state, parent: host.value! });
   emitSelection();
-});
+}
+
+onMounted(createView);
 
 watch(() => props.value, (v) => {
   if (!view) return;
@@ -48,6 +50,13 @@ watch(() => props.value, (v) => {
 
 watch(() => props.fontSize, (fs) => {
   if (view) view.dom.style.fontSize = `${fs}px`;
+});
+
+watch(() => props.dark, () => {
+  if (!view) return;
+  view.destroy();
+  view = null;
+  createView();
 });
 
 function getView() { return view; }

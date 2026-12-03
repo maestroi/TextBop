@@ -100,7 +100,7 @@ onBeforeUnmount(() => {
       <span class="spacer" />
       <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
     </div>
-    <Editor ref="editorRef" :value="text" :font-size="settings.fontSize"
+    <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
             @update:value="onEditorValue" @selection="onEditorSelection" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0"
                :status="status" :status-kind="statusKind" />
