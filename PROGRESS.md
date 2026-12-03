@@ -12,3 +12,4 @@
 - Remaining: property tests, release signing.
 - 2026-12-04: Fixed editor theme propagation — reconfigure theme via Compartment instead of destroy/recreate (avoids style-module leakage). Build + tests pass.
 - 2026-12-04: Phase 1 — script runtime rewritten (value bindings, validated ranges, caret insert, output cap); editor transaction safety (revision/request-id/stale/busy/atomic apply); ActionKind model; native action hardening. All tests pass.
+- 2026-12-04: Typed action parameters (ParamSpec/ParamType), CLI list/describe --json, run param validation; eth-units integer math.

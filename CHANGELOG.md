@@ -20,3 +20,5 @@
 - Editor: revision tracking, stale-response detection, busy state, atomic single-transaction apply
 - ActionKind (transform/generator/validator/inspector); validators/inspectors preserve document
 - Native actions: no non-test unwraps; JSON format depth cap; saturating SOL math
+- Typed action parameter specs; CLI `list --json` / `describe --json`; `run` validates params
+- eth-units: integer arithmetic (no float precision loss)
