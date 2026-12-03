@@ -10,3 +10,4 @@
 - Desktop: Tauri 2 + Vue 3 + CodeMirror 6, fuzzy palette (Ctrl+B), selection transform, themes, settings persistence. Builds and tests pass.
 - Added release workflow (tag-triggered, Linux + macOS binaries) and nightly audit workflow.
 - Remaining: property tests, release signing.
+- 2026-12-04: Fixed editor theme propagation — reconfigure theme via Compartment instead of destroy/recreate (avoids style-module leakage). Build + tests pass.
