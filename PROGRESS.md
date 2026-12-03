@@ -8,4 +8,5 @@
 - Scripting runtime: QuickJS sandbox (2s timeout, 64 MiB memory, no network/fs/shell/env/DOM).
 - CLI: `textbop list`, `textbop describe <id>`, `textbop run <id>` (stdin→stdout).
 - Desktop: Tauri 2 + Vue 3 + CodeMirror 6, fuzzy palette (Ctrl+B), selection transform, themes, settings persistence. Builds and tests pass.
-- Remaining: CI workflows, property tests, release packaging.
+- Added release workflow (tag-triggered, Linux + macOS binaries) and nightly audit workflow.
+- Remaining: property tests, release signing.

@@ -12,7 +12,7 @@
 
 ## Open
 
-- [ ] CI workflows (fmt/clippy/tests/frontend/build)
+- [x] CI workflows (fmt/clippy/tests/frontend/build)
 - [ ] Property/fuzz tests for core actions
-- [ ] Release packaging (bundles, signing)
+- [x] Release workflow (tag-triggered, Linux + macOS binaries)
 - [ ] Desktop: undo/redo wiring, script runner UI
