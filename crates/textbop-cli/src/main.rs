@@ -197,3 +197,36 @@ fn run() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json_format() -> Box<dyn textbop_core::Action> {
+        textbop_actions::all_actions()
+            .into_iter()
+            .find(|a| a.id() == "json-format")
+            .unwrap()
+    }
+
+    #[test]
+    fn validate_params_rejects_out_of_range() {
+        let a = json_format();
+        let params = serde_json::json!({"indent": 99});
+        assert!(validate_params(a.as_ref(), &params).is_err());
+    }
+
+    #[test]
+    fn validate_params_accepts_valid() {
+        let a = json_format();
+        let params = serde_json::json!({"indent": 4});
+        assert!(validate_params(a.as_ref(), &params).is_ok());
+    }
+
+    #[test]
+    fn validate_params_rejects_wrong_type() {
+        let a = json_format();
+        let params = serde_json::json!({"indent": "four"});
+        assert!(validate_params(a.as_ref(), &params).is_err());
+    }
+}
