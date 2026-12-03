@@ -22,3 +22,4 @@
 - Native actions: no non-test unwraps; JSON format depth cap; saturating SOL math
 - Typed action parameter specs; CLI `list --json` / `describe --json`; `run` validates params
 - eth-units: integer arithmetic (no float precision loss)
+- Scratchpad tabs; diff preview before applying transforms; palette favorites/recents; format detection; Ctrl+Enter re-run; portable config export/import; CSP
