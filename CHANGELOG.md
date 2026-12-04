@@ -25,3 +25,4 @@
 - Scratchpad tabs; diff preview before applying transforms; palette favorites/recents; format detection; Ctrl+Enter re-run; portable config export/import; CSP
 - Help modal: features, actions by category, example scripts/workflows
 - Fix script prelude: `state.text`/`state.selection` returned undefined when no selection (undefined !== null)
+- v0.3.0: Help modal, keyboard apply/discard, window on-screen clamp, script prelude null-selection fix, auto-run removed
