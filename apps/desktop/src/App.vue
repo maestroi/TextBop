@@ -220,10 +220,20 @@ function switchTab(id: string) {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (diffPreview.value) {
+    if (e.key === "Enter") { e.preventDefault(); applyDiff(); }
+    else if (e.key === "Escape") { e.preventDefault(); discardDiff(); }
+    return;
+  }
+  if (staleResult.value) {
+    if (e.key === "Enter") { e.preventDefault(); applyStale(); }
+    else if (e.key === "Escape") { e.preventDefault(); discardStale(); }
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); togglePalette(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === ",") { e.preventDefault(); settingsOpen.value = !settingsOpen.value; }
   else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (lastActionId.value) run(lastActionId.value); }
-  else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; diffPreview.value = null; }
+  else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; }
 }
 
 let autoRunTimer: number | undefined;
@@ -317,7 +327,7 @@ onBeforeUnmount(() => {
     <Palette :open="paletteOpen" :actions="actions" :recents="recents" :favorites="favorites"
              @select="run" @close="paletteOpen = false" @toggle-favorite="toggleFavorite" />
     <div v-if="staleResult" class="stale-panel">
-      <span>Document changed during execution.</span>
+      <span>Document changed during execution. Enter apply · Esc discard</span>
       <button @click="applyStale">Apply result</button>
       <button @click="discardStale">Discard</button>
     </div>
@@ -330,6 +340,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="diff-actions">
+          <span class="diff-hint">Enter apply · Esc discard</span>
           <button @click="applyDiff">Apply</button>
           <button @click="discardDiff">Discard</button>
         </div>
