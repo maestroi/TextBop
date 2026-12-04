@@ -122,6 +122,29 @@ fn run_script(
     }))
 }
 
+fn keep_on_screen(window: &tauri::WebviewWindow) {
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return;
+    };
+    let work = monitor.work_area();
+    let Ok(pos) = window.outer_position() else {
+        return;
+    };
+    let Ok(size) = window.outer_size() else {
+        return;
+    };
+    let min_visible = 80i32;
+    let min_x = work.position.x - size.width as i32 + min_visible;
+    let max_x = work.position.x + work.size.width as i32 - min_visible;
+    let min_y = work.position.y;
+    let max_y = work.position.y + work.size.height as i32 - min_visible;
+    let x = pos.x.clamp(min_x, max_x);
+    let y = pos.y.clamp(min_y, max_y);
+    if x != pos.x || y != pos.y {
+        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -133,7 +156,17 @@ pub fn run() {
             run_script
         ])
         .setup(|app| {
-            let _ = app.get_webview_window("main");
+            if let Some(window) = app.get_webview_window("main") {
+                let w = window.clone();
+                window.on_window_event(move |event| {
+                    if matches!(
+                        event,
+                        tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
+                    ) {
+                        keep_on_screen(&w);
+                    }
+                });
+            }
             Ok(())
         })
         .run(tauri::generate_context!())
