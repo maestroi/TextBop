@@ -23,3 +23,5 @@
 - Typed action parameter specs; CLI `list --json` / `describe --json`; `run` validates params
 - eth-units: integer arithmetic (no float precision loss)
 - Scratchpad tabs; diff preview before applying transforms; palette favorites/recents; format detection; Ctrl+Enter re-run; portable config export/import; CSP
+- Help modal: features, actions by category, example scripts/workflows
+- Fix script prelude: `state.text`/`state.selection` returned undefined when no selection (undefined !== null)

@@ -131,11 +131,11 @@ var __errors = [];
 var __fullTextSet = false;
 var __selectionSet = false;
 var state = {
-  get text() { return __selection !== null ? __selection : __fullText; },
-  set text(v) { if (__selection !== null) { __selection = String(v); __selectionSet = true; } else { __fullText = String(v); __fullTextSet = true; } },
+  get text() { return __selection == null ? __fullText : __selection; },
+  set text(v) { if (__selection == null) { __fullText = String(v); __fullTextSet = true; } else { __selection = String(v); __selectionSet = true; } },
   get fullText() { return __fullText; },
   set fullText(v) { __fullText = String(v); __fullTextSet = true; },
-  get selection() { return __selection === null ? '' : __selection; },
+  get selection() { return __selection == null ? '' : __selection; },
   set selection(v) { __selection = String(v); __selectionSet = true; },
   insert: function(s) { __inserted.push(String(s)); },
   postInfo: function(s) { __info.push(String(s)); },
@@ -462,5 +462,52 @@ function main(state) {}"#;
 function main(state) { state.fullText = "x".repeat(11 * 1024 * 1024); }"#;
         let err = run(src, &ScriptInput::new("x")).unwrap_err();
         assert!(matches!(err, ScriptError::OutputTooLarge));
+    }
+}
+
+#[cfg(test)]
+mod help_example_tests {
+    use super::*;
+
+    fn run(src: &str, input: &ScriptInput) -> Result<ScriptOutput, ScriptError> {
+        run_script(src, input, Duration::from_secs(2), 64 * 1024 * 1024)
+    }
+
+    #[test]
+    fn example_uppercase_selection() {
+        let src = "function main(state) { state.text = state.selection.toUpperCase(); }";
+        let input = ScriptInput {
+            full_text: "hello world",
+            selection: Some((0, 5)),
+            caret: 5,
+        };
+        let out = run(src, &input).unwrap();
+        assert_eq!(out.text.as_deref(), Some("HELLO world"));
+    }
+
+    #[test]
+    fn example_reverse_lines() {
+        let src = "function main(state) { state.fullText = state.fullText.split(\"\\n\").reverse().join(\"\\n\"); }";
+        let out = run(src, &ScriptInput::new("a\nb\nc")).unwrap();
+        assert_eq!(out.text.as_deref(), Some("c\nb\na"));
+    }
+
+    #[test]
+    fn example_insert_at_caret() {
+        let src = "function main(state) { state.insert(\"// TODO\\n\"); }";
+        let input = ScriptInput {
+            full_text: "hello",
+            selection: None,
+            caret: 5,
+        };
+        let out = run(src, &input).unwrap();
+        assert_eq!(out.text.as_deref(), Some("hello// TODO\n"));
+    }
+
+    #[test]
+    fn example_json_pretty_print() {
+        let src = "function main(state) { state.text = JSON.stringify(JSON.parse(state.text), null, 2); }";
+        let out = run(src, &ScriptInput::new("{\"a\":1}")).unwrap();
+        assert_eq!(out.text.as_deref(), Some("{\n  \"a\": 1\n}"));
     }
 }

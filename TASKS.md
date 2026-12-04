@@ -25,3 +25,4 @@
 - [x] Native action hardening: no non-test unwraps, JSON depth cap, saturating math
 - [x] Typed action parameters (ParamSpec/ParamType, CLI --json, run validation)
 - [x] Tabs (scratchpad), diff preview, palette recents/favorites, format detection, shortcuts, portable config, CSP
+- [x] Help modal: features list, actions by category, example scripts/workflows

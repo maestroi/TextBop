@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
+import HelpModal from "./components/HelpModal.vue";
 import Palette from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, type ActionInfo, type ActionResult } from "./lib/api";
@@ -32,6 +33,7 @@ const favorites = ref<string[]>(loadFavorites());
 const lastActionId = ref<string | null>(null);
 const scriptOpen = ref(false);
 const workflowOpen = ref(false);
+const helpOpen = ref(false);
 let toastTimer: number | undefined;
 let tabCounter = 1;
 
@@ -290,6 +292,7 @@ onBeforeUnmount(() => {
       <button @click="copyResult">Copy</button>
       <button @click="scriptOpen = true">Script</button>
       <button @click="workflowOpen = true">Workflow</button>
+      <button @click="helpOpen = true">Help</button>
       <button @click="settingsOpen = !settingsOpen">Settings</button>
       <span class="spacer" />
       <span v-if="busy" class="busy">Running…</span>
@@ -306,6 +309,7 @@ onBeforeUnmount(() => {
             @update:value="onEditorValue" @selection="onEditorSelection" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
+    <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
     <WorkflowRunner :open="workflowOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null"
                     @close="workflowOpen = false" @apply="(t) => applyScriptResult(t, 'Workflow')" />
     <ScriptRunner :open="scriptOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null" :caret="editorRef?.getCaret() ?? 0"
