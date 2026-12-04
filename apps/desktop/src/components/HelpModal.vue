@@ -45,7 +45,7 @@ const exampleWorkflows = [
             <li>Script runner (Boop-compatible QuickJS)</li>
             <li>Workflow runner (chain of actions)</li>
             <li>Format detection in status bar</li>
-            <li>Ctrl+Enter re-runs last action; auto-run on selection</li>
+            <li>Ctrl+Enter re-runs last action</li>
             <li>Portable config export/import</li>
           </ul>
         </section>

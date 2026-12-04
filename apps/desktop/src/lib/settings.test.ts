@@ -13,10 +13,10 @@ const localStorageStub = {
 describe("settings", () => {
   beforeEach(() => store.clear());
   it("returns defaults when empty", () => {
-    expect(loadSettings()).toEqual({ theme: "dark", fontSize: 14, autoRun: false, diffPreview: true });
+    expect(loadSettings()).toEqual({ theme: "dark", fontSize: 14, diffPreview: true });
   });
   it("round-trips", () => {
-    saveSettings({ theme: "light", fontSize: 18, autoRun: true, diffPreview: false });
-    expect(loadSettings()).toEqual({ theme: "light", fontSize: 18, autoRun: true, diffPreview: false });
+    saveSettings({ theme: "light", fontSize: 18, diffPreview: false });
+    expect(loadSettings()).toEqual({ theme: "light", fontSize: 18, diffPreview: false });
   });
 });

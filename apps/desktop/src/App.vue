@@ -236,13 +236,8 @@ function onKeydown(e: KeyboardEvent) {
   else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; }
 }
 
-let autoRunTimer: number | undefined;
 function onEditorSelection(sel: string | null) {
   selection.value = sel;
-  if (settings.value.autoRun && lastActionId.value && sel && sel.trim()) {
-    window.clearTimeout(autoRunTimer);
-    autoRunTimer = window.setTimeout(() => run(lastActionId.value!), 300);
-  }
 }
 const selection = ref<string | null>(null);
 
@@ -290,7 +285,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   window.clearTimeout(toastTimer);
-  window.clearTimeout(autoRunTimer);
 });
 </script>
 
@@ -356,7 +350,6 @@ onBeforeUnmount(() => {
       <label>Font size</label>
       <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
       <label class="check"><input type="checkbox" :checked="settings.diffPreview" @change="settings.diffPreview = $event.target.checked; saveSettings()" /> Diff preview before applying</label>
-      <label class="check"><input type="checkbox" :checked="settings.autoRun" @change="settings.autoRun = $event.target.checked; saveSettings()" /> Auto-run on selection</label>
       <div class="row">
         <button @click="exportConfig">Export config</button>
         <button @click="importConfig">Import config</button>
