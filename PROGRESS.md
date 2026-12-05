@@ -18,3 +18,4 @@
 
 ## 2026-12-05
 - Linux installer (install.sh + .deb/.AppImage) and auto updater (Tauri updater + `textbop update`)
+- Pin Linux releases to Ubuntu 24.04 LTS and run the packaged AppImage under Xvfb before artifact upload. Manual workflow runs build and test without creating a release.
