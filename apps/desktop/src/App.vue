@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
@@ -11,11 +11,14 @@ import { loadSettings, saveSettings as persistSettings, type Settings } from "./
 import { isStale, type TransformSnapshot } from "./lib/transform";
 import { diffLines, type DiffLine } from "./lib/diff";
 import { detectFormat } from "./lib/detect";
+import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./lib/tabs";
 
 interface Tab { id: string; title: string; text: string; revision: number; }
 
-const tabs = ref<Tab[]>([{ id: "t1", title: "Scratch", text: "", revision: 0 }]);
-const activeTabId = ref("t1");
+const savedTabs = loadTabs();
+const tabs = ref<Tab[]>(savedTabs ?? [{ id: "t1", title: "Scratch", text: "", revision: 0 }]);
+const savedActive = loadActiveTabId();
+const activeTabId = ref(savedTabs?.some((t) => t.id === savedActive) ? savedActive! : tabs.value[0].id);
 const actions = ref<ActionInfo[]>([]);
 const paletteOpen = ref(false);
 const settingsOpen = ref(false);
@@ -35,7 +38,7 @@ const scriptOpen = ref(false);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
 let toastTimer: number | undefined;
-let tabCounter = 1;
+let tabCounter = Math.max(0, ...tabs.value.map((t) => Number(t.id.replace(/\D/g, "")) || 0));
 
 const activeTab = computed(() => tabs.value.find((t) => t.id === activeTabId.value) ?? tabs.value[0]);
 const text = computed(() => activeTab.value.text);
@@ -194,6 +197,18 @@ function copyResult() {
   );
 }
 
+watch([tabs, activeTabId], () => saveTabs(tabs.value, activeTabId.value), { deep: true });
+
+function clearSavedTabs() {
+  clearTabs();
+  tabs.value = [{ id: "t1", title: "Scratch", text: "", revision: 0 }];
+  activeTabId.value = "t1";
+  tabCounter = 1;
+  staleResult.value = null;
+  diffPreview.value = null;
+  showToast("Saved tabs cleared", "ok");
+}
+
 function addTab() {
   tabCounter++;
   const id = `t${tabCounter}`;
@@ -233,6 +248,11 @@ function onKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); togglePalette(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === ",") { e.preventDefault(); settingsOpen.value = !settingsOpen.value; }
   else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (lastActionId.value) run(lastActionId.value); }
+  else if ((e.ctrlKey || e.metaKey) && /^[1-9]$/.test(e.key)) {
+    const idx = Number(e.key) - 1;
+    if (tabs.value[idx]) { e.preventDefault(); switchTab(tabs.value[idx].id); }
+  }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") { e.preventDefault(); closeTab(activeTabId.value); }
   else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; }
 }
 
@@ -248,6 +268,12 @@ function onEditorValue(v: string) {
 }
 
 function saveSettings() { persistSettings(settings.value); applyTheme(); }
+
+function resetSettings() {
+  settings.value = { theme: "dark", fontSize: 14, diffPreview: true };
+  saveSettings();
+  showToast("Settings reset", "ok");
+}
 
 function exportConfig() {
   const data = { settings: settings.value, recents: recents.value, favorites: favorites.value };
@@ -353,6 +379,8 @@ onBeforeUnmount(() => {
       <div class="row">
         <button @click="exportConfig">Export config</button>
         <button @click="importConfig">Import config</button>
+        <button @click="clearSavedTabs">Clear saved tabs</button>
+        <button @click="resetSettings">Reset settings</button>
         <button @click="settingsOpen = false">Close</button>
       </div>
     </div>

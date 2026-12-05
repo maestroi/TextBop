@@ -26,7 +26,20 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "icon": []
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "icon": [
+      "icons/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENCNTNEQjhCRjc4MjBFQTgKUldTb0RvTDNpOXRUeSs1MGZwQUpSL2Fabkh1dGtVMDZIdmVXNWpLa2I3WkVUK0pvSjFDL2VVQ00K",
+      "endpoints": [
+        "https://github.com/maestroi/TextBop/releases/latest/download/latest.json"
+      ]
+    }
   }
 }
