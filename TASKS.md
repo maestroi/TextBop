@@ -15,6 +15,7 @@
 - [x] CI workflows (fmt/clippy/tests/frontend/build)
 - [ ] Property/fuzz tests for core actions
 - [x] Release workflow (tag-triggered, Linux + macOS binaries)
+- [x] Linux installer + auto updater (Tauri updater + `textbop update`)
 - [ ] Desktop: undo/redo wiring, script runner UI
 
 ## Phase 1 (2026-12-04)
