@@ -12,6 +12,8 @@ import { isStale, type TransformSnapshot } from "./lib/transform";
 import { diffLines, type DiffLine } from "./lib/diff";
 import { detectFormat } from "./lib/detect";
 import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./lib/tabs";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 
 interface Tab { id: string; title: string; text: string; revision: number; }
 
@@ -37,6 +39,8 @@ const lastActionId = ref<string | null>(null);
 const scriptOpen = ref(false);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
+const updateStatus = ref("");
+const updateBusy = ref(false);
 let toastTimer: number | undefined;
 let tabCounter = Math.max(0, ...tabs.value.map((t) => Number(t.id.replace(/\D/g, "")) || 0));
 
@@ -267,6 +271,24 @@ function onEditorValue(v: string) {
   tab.revision++;
 }
 
+async function checkForUpdates() {
+  if (updateBusy.value) return;
+  updateBusy.value = true;
+  updateStatus.value = "Checking for updates…";
+  try {
+    const update = await check();
+    if (!update) { updateStatus.value = "You are up to date."; return; }
+    updateStatus.value = `Downloading ${update.version}…`;
+    await update.downloadAndInstall();
+    updateStatus.value = "Installing…";
+    await relaunch();
+  } catch (e) {
+    updateStatus.value = `Update failed: ${e}`;
+  } finally {
+    updateBusy.value = false;
+  }
+}
+
 function saveSettings() { persistSettings(settings.value); applyTheme(); }
 
 function resetSettings() {
@@ -376,6 +398,10 @@ onBeforeUnmount(() => {
       <label>Font size</label>
       <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
       <label class="check"><input type="checkbox" :checked="settings.diffPreview" @change="settings.diffPreview = $event.target.checked; saveSettings()" /> Diff preview before applying</label>
+      <div class="row">
+        <button @click="checkForUpdates" :disabled="updateBusy">Check for updates</button>
+        <span v-if="updateStatus" class="update-status">{{ updateStatus }}</span>
+      </div>
       <div class="row">
         <button @click="exportConfig">Export config</button>
         <button @click="importConfig">Import config</button>
