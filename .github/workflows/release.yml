@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BUNDLE=apps/desktop/target/release/bundle
+          BUNDLE=target/release/bundle
           cp $BUNDLE/deb/*.deb dist/
           cp $BUNDLE/appimage/*.AppImage dist/
           cp $BUNDLE/appimage/*.AppImage.tar.gz dist/
