@@ -60,10 +60,9 @@ jobs:
           BUNDLE=target/release/bundle
           cp $BUNDLE/deb/*.deb dist/
           cp $BUNDLE/appimage/*.AppImage dist/
-          cp $BUNDLE/appimage/*.AppImage.tar.gz dist/
-          cp $BUNDLE/appimage/*.AppImage.tar.gz.sig dist/
-          TARBALL=$(basename $BUNDLE/appimage/*.AppImage.tar.gz)
-          SIG=$(cat $BUNDLE/appimage/*.AppImage.tar.gz.sig)
+          cp $BUNDLE/appimage/*.AppImage.sig dist/
+          TARBALL=$(basename $BUNDLE/appimage/*.AppImage)
+          SIG=$(cat $BUNDLE/appimage/*.AppImage.sig)
           VERSION=$(node -p "require('./apps/desktop/package.json').version")
           PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%S)
           URL="https://github.com/maestroi/TextBop/releases/download/${{ github.ref_name }}/${TARBALL}"
@@ -87,8 +86,7 @@ jobs:
             ${{ matrix.artifact }}.tar.gz
             dist/*.deb
             dist/*.AppImage
-            dist/*.AppImage.tar.gz
-            dist/*.AppImage.tar.gz.sig
+            dist/*.AppImage.sig
             dist/latest.json
 
   release:
@@ -105,4 +103,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./*.deb ./*.AppImage ./*.AppImage.tar.gz ./*.AppImage.tar.gz.sig ./latest.json
+          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./*.deb ./*.AppImage ./*.AppImage.sig ./latest.json
