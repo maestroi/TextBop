@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+mod update;
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
@@ -30,6 +31,8 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Update to the latest release
+    Update,
     /// Show details for an action
     Describe {
         id: String,
@@ -170,6 +173,9 @@ fn run() -> Result<()> {
                     println!("param: {} ({:?})", p.name, p.ty);
                 }
             }
+        }
+        Cmd::Update => {
+            update::run()?;
         }
         Cmd::Run { id, params } => {
             let a = registry
