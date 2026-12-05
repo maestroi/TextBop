@@ -39,6 +39,12 @@ jobs:
         run: cargo build --release -p textbop-cli --target ${{ matrix.target }}
       - name: Build desktop
         run: cargo build --release -p textbop-desktop --target ${{ matrix.target }}
+      - name: Build updater bundles (Linux)
+        if: runner.os == 'Linux'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: cd apps/desktop && npx @tauri-apps/cli build
       - name: Package
         shell: bash
         run: |
@@ -46,10 +52,44 @@ jobs:
           cp target/${{ matrix.target }}/release/textbop dist/textbop
           cp target/${{ matrix.target }}/release/textbop-desktop dist/textbop-desktop
           tar -czf ${{ matrix.artifact }}.tar.gz -C dist textbop textbop-desktop
+      - name: Package updater artifacts (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE=apps/desktop/target/release/bundle
+          cp $BUNDLE/deb/*.deb dist/
+          cp $BUNDLE/appimage/*.AppImage dist/
+          cp $BUNDLE/appimage/*.AppImage.tar.gz dist/
+          cp $BUNDLE/appimage/*.AppImage.tar.gz.sig dist/
+          TARBALL=$(basename $BUNDLE/appimage/*.AppImage.tar.gz)
+          SIG=$(cat $BUNDLE/appimage/*.AppImage.tar.gz.sig)
+          VERSION=$(node -p "require('./apps/desktop/package.json').version")
+          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%S)
+          URL="https://github.com/maestroi/TextBop/releases/download/${{ github.ref_name }}/${TARBALL}"
+          cat > dist/latest.json <<JSON
+          {
+            "version": "${VERSION}",
+            "notes": "${{ github.ref_name }}",
+            "pub_date": "${PUB_DATE}",
+            "platforms": {
+              "linux-x86_64": {
+                "signature": "${SIG}",
+                "url": "${URL}"
+              }
+            }
+          }
+          JSON
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}.tar.gz
+          path: |
+            ${{ matrix.artifact }}.tar.gz
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.AppImage.tar.gz
+            dist/*.AppImage.tar.gz.sig
+            dist/latest.json
 
   release:
     needs: build
@@ -63,4 +103,6 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz
+        run: |
+          shopt -s nullglob
+          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./*.deb ./*.AppImage ./*.AppImage.tar.gz ./*.AppImage.tar.gz.sig ./latest.json

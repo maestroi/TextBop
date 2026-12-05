@@ -12,6 +12,14 @@ Paste text, pick a transformation, get the result — locally, offline, no telem
 - **Desktop app**: Vue 3 + CodeMirror 6 + Tauri 2, fuzzy action palette (Ctrl/Cmd+B), selection transform, themes, settings persistence.
 - **Privacy-first**: everything runs locally; no network calls, no telemetry.
 
+## Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maestroi/TextBop/main/install.sh | bash
+```
+
+Manual: download `textbop-linux-x86_64.tar.gz` from the latest release, extract `textbop` and `textbop-desktop`, and put them on your PATH.
+
 ## Quick start
 
 ```bash
