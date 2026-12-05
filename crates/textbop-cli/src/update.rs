@@ -58,13 +58,12 @@ pub fn run() -> Result<()> {
     let client = reqwest::blocking::Client::builder()
         .user_agent("textbop-cli")
         .build()?;
-    let release: serde_json::Value = client
-        .get(RELEASE_URL)
-        .send()?
-        .error_for_status()?
-        .json()?;
+    let release: serde_json::Value = client.get(RELEASE_URL).send()?.error_for_status()?.json()?;
     let url = pick_asset(&release)?.to_string();
-    let tag = release.get("tag_name").and_then(|t| t.as_str()).unwrap_or("unknown");
+    let tag = release
+        .get("tag_name")
+        .and_then(|t| t.as_str())
+        .unwrap_or("unknown");
     println!("downloading {ASSET_NAME} ({tag})");
     let bytes = client.get(&url).send()?.error_for_status()?.bytes()?;
     let binary = extract_binary(&bytes)?;
@@ -91,7 +90,8 @@ mod tests {
 
     #[test]
     fn errors_when_asset_missing() {
-        let release = serde_json::json!({"assets": [{"name": "other.tar.gz", "browser_download_url": "u"}]});
+        let release =
+            serde_json::json!({"assets": [{"name": "other.tar.gz", "browser_download_url": "u"}]});
         assert!(pick_asset(&release).is_err());
     }
 }
