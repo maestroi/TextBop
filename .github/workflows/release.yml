@@ -66,7 +66,7 @@ jobs:
           TARBALL=$(basename $BUNDLE/appimage/*.AppImage)
           SIG=$(cat $BUNDLE/appimage/*.AppImage.sig)
           VERSION=$(node -p "require('./apps/desktop/package.json').version")
-          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%S)
+          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%S'Z')
           URL="https://github.com/maestroi/TextBop/releases/download/${{ github.ref_name }}/${TARBALL}"
           cat > dist/latest.json <<JSON
           {

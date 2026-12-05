@@ -328,6 +328,7 @@ onMounted(async () => {
   applyTheme();
   try { actions.value = await listActions(); } catch (e) { status.value = String(e); statusKind.value = "err"; }
   window.addEventListener("keydown", onKeydown);
+  checkForUpdates();
 });
 
 onBeforeUnmount(() => {
