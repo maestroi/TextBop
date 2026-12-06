@@ -111,13 +111,18 @@ function applyRange(from: number, to: number, text: string) {
   if (!view) return;
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
 }
+function selectRange(from: number, to: number) {
+  if (!view) return;
+  view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+  view.focus();
+}
 function focus() { view?.focus(); }
 function doUndo() { if (view) undo(view); }
 function doRedo() { if (view) redo(view); }
 function canUndo() { return view ? undoDepth(view.state) > 0 : false; }
 function canRedo() { return view ? redoDepth(view.state) > 0 : false; }
 
-defineExpose({ getView, getSelection, getSelectionRange, getCaret, getDoc, replaceSelection, applyRange, focus, doUndo, doRedo, canUndo, canRedo });
+defineExpose({ getView, getSelection, getSelectionRange, getCaret, getDoc, replaceSelection, applyRange, selectRange, focus, doUndo, doRedo, canUndo, canRedo });
 
 onBeforeUnmount(() => { view?.destroy(); view = null; });
 </script>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
 import ParamModal from "./components/ParamModal.vue";
 import MarkdownPreview from "./components/MarkdownPreview.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
 import HelpModal from "./components/HelpModal.vue";
+import TabSearch, { type TabMatch } from "./components/TabSearch.vue";
 import Palette, { type CommandInfo } from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, type ActionInfo, type ActionResult } from "./lib/api";
@@ -14,6 +15,7 @@ import { isStale, type TransformSnapshot } from "./lib/transform";
 import { diffLines, type DiffLine } from "./lib/diff";
 import { detectFormat } from "./lib/detect";
 import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./lib/tabs";
+import { extractCommand } from "./lib/command";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 
@@ -26,6 +28,8 @@ const activeTabId = ref(savedTabs?.some((t) => t.id === savedActive) ? savedActi
 const actions = ref<ActionInfo[]>([]);
 const commands: CommandInfo[] = [
   { id: "cmd:copy", name: "Copy", description: "Copy selection (or document) to clipboard", category: "Commands" },
+  { id: "cmd:copy-command", name: "Copy as command", description: "Copy just the command line (strip comments/whitespace)", category: "Commands" },
+  { id: "cmd:search-tabs", name: "Search tabs", description: "Find a match across all tabs", category: "Commands" },
   { id: "cmd:script", name: "Script", description: "Run a Boop-compatible script", category: "Commands" },
   { id: "cmd:workflow", name: "Workflow", description: "Run a workflow", category: "Commands" },
   { id: "cmd:help", name: "Help", description: "Help & features", category: "Commands" },
@@ -52,6 +56,7 @@ const paramModal = ref<{ id: string; name: string; params: import("./lib/api").P
 const previewMode = ref(false);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
+const searchOpen = ref(false);
 const updateStatus = ref("");
 const updateBusy = ref(false);
 const pendingUpdate = ref<{ version: string; downloadAndInstall: () => Promise<void> } | null>(null);
@@ -124,6 +129,8 @@ function toggleFavorite(id: string) {
 function runCommand(id: string) {
   paletteOpen.value = false;
   if (id === "cmd:copy") copyResult();
+  else if (id === "cmd:copy-command") copyCommand();
+  else if (id === "cmd:search-tabs") searchOpen.value = true;
   else if (id === "cmd:script") scriptOpen.value = true;
   else if (id === "cmd:workflow") workflowOpen.value = true;
   else if (id === "cmd:help") helpOpen.value = true;
@@ -226,6 +233,22 @@ function applyScriptResult(text: string, label = "Script") {
   workflowOpen.value = false;
   status.value = `${label} applied`;
   statusKind.value = "ok";
+}
+
+function onTabMatch(m: TabMatch) {
+  searchOpen.value = false;
+  if (m.tabId !== activeTabId.value) switchTab(m.tabId);
+  nextTick(() => editorRef.value?.selectRange(m.offset, m.offset + m.length));
+}
+
+function copyCommand() {
+  const sel = editorRef.value?.getSelection();
+  const out = extractCommand(sel ?? text.value);
+  if (!out) { showToast("Nothing to copy", "err"); return; }
+  navigator.clipboard.writeText(out).then(
+    () => showToast("Copied command", "ok"),
+    () => showToast("Clipboard unavailable", "err"),
+  );
 }
 
 function copyResult() {
@@ -433,6 +456,7 @@ onBeforeUnmount(() => {
     <MarkdownPreview v-else :text="text" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
+    <TabSearch :open="searchOpen" :tabs="tabs" @close="searchOpen = false" @select="onTabMatch" />
     <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
     <WorkflowRunner :open="workflowOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null"
                     @close="workflowOpen = false" @apply="(t) => applyScriptResult(t, 'Workflow')" />
