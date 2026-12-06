@@ -33,7 +33,7 @@
 
 ## Scratchpad features (2026-12-07)
 
-- [ ] Snippet library: named, tagged, reusable snippets (markdown, commands, scripts), searchable from palette, insertable into any tab
+- [x] Snippet library: named, tagged, reusable snippets (markdown, commands, scripts), searchable from palette, insertable into any tab
 - [ ] Snippet export/import: share snippets across machines as a JSON file (no network)
 - [x] Search across all tabs: find a snippet in any tab from the palette
 - [x] Markdown preview: rendered vs raw toggle for markdown snippets

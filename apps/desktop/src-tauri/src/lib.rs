@@ -1,5 +1,63 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use tauri::Manager;
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Snippet {
+    id: String,
+    name: String,
+    text: String,
+    created_at: u64,
+}
+
+fn snippets_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("snippets.json"))
+}
+
+fn load_snippets(app: &tauri::AppHandle) -> Result<Vec<Snippet>, String> {
+    let path = snippets_path(app)?;
+    if !path.exists() { return Ok(vec![]); }
+    let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&raw).map_err(|e| e.to_string())
+}
+
+fn save_snippets(app: &tauri::AppHandle, snippets: &Vec<Snippet>) -> Result<(), String> {
+    let path = snippets_path(app)?;
+    let raw = serde_json::to_string_pretty(snippets).map_err(|e| e.to_string())?;
+    std::fs::write(&path, raw).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_snippets(app: tauri::AppHandle) -> Result<Vec<Snippet>, String> {
+    load_snippets(&app)
+}
+
+#[tauri::command]
+fn add_snippet(app: tauri::AppHandle, name: String, text: String) -> Result<Snippet, String> {
+    let name = name.trim().to_string();
+    if name.is_empty() || text.trim().is_empty() {
+        return Err("name and text are required".into());
+    }
+    let mut snippets = load_snippets(&app)?;
+    let snippet = Snippet {
+        id: format!("s{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis()),
+        name,
+        text,
+        created_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs(),
+    };
+    snippets.push(snippet.clone());
+    save_snippets(&app, &snippets)?;
+    Ok(snippet)
+}
+
+#[tauri::command]
+fn delete_snippet(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    let mut snippets = load_snippets(&app)?;
+    snippets.retain(|s| s.id != id);
+    save_snippets(&app, &snippets)
+}
 
 #[derive(Serialize)]
 struct ActionInfo {
@@ -158,7 +216,10 @@ pub fn run() {
             list_actions,
             search_actions,
             run_action,
-            run_script
+            run_script,
+            list_snippets,
+            add_snippet,
+            delete_snippet
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {

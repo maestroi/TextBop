@@ -49,6 +49,20 @@ export async function runAction(id: string, input: string, params: Record<string
   return invoke<ActionResult>("run_action", { id, input, params });
 }
 
+export interface Snippet { id: string; name: string; text: string; created_at: number; }
+
+export async function listSnippets(): Promise<Snippet[]> {
+  return invoke<Snippet[]>("list_snippets");
+}
+
+export async function addSnippet(name: string, text: string): Promise<Snippet> {
+  return invoke<Snippet>("add_snippet", { name, text });
+}
+
+export async function deleteSnippet(id: string): Promise<void> {
+  return invoke<void>("delete_snippet", { id });
+}
+
 export async function runScript(
   source: string,
   fullText: string,

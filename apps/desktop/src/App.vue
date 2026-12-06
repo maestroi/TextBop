@@ -7,9 +7,10 @@ import MarkdownPreview from "./components/MarkdownPreview.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
 import HelpModal from "./components/HelpModal.vue";
 import TabSearch, { type TabMatch } from "./components/TabSearch.vue";
+import Snippets from "./components/Snippets.vue";
 import Palette, { type CommandInfo } from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
-import { listActions, runAction, type ActionInfo, type ActionResult } from "./lib/api";
+import { listActions, runAction, listSnippets, addSnippet, deleteSnippet, type ActionInfo, type ActionResult, type Snippet } from "./lib/api";
 import { loadSettings, saveSettings as persistSettings, type Settings } from "./lib/settings";
 import { isStale, type TransformSnapshot } from "./lib/transform";
 import { diffLines, type DiffLine } from "./lib/diff";
@@ -30,6 +31,8 @@ const commands: CommandInfo[] = [
   { id: "cmd:copy", name: "Copy", description: "Copy selection (or document) to clipboard", category: "Commands" },
   { id: "cmd:copy-command", name: "Copy as command", description: "Copy just the command line (strip comments/whitespace)", category: "Commands" },
   { id: "cmd:search-tabs", name: "Search tabs", description: "Find a match across all tabs", category: "Commands" },
+  { id: "cmd:snippets", name: "Snippets", description: "Insert a saved snippet", category: "Commands" },
+  { id: "cmd:new-snippet", name: "New snippet", description: "Save selection (or document) as a snippet", category: "Commands" },
   { id: "cmd:script", name: "Script", description: "Run a Boop-compatible script", category: "Commands" },
   { id: "cmd:workflow", name: "Workflow", description: "Run a workflow", category: "Commands" },
   { id: "cmd:help", name: "Help", description: "Help & features", category: "Commands" },
@@ -57,6 +60,8 @@ const previewMode = ref(false);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
 const searchOpen = ref(false);
+const snippetsOpen = ref(false);
+const snippets = ref<Snippet[]>([]);
 const updateStatus = ref("");
 const updateBusy = ref(false);
 const pendingUpdate = ref<{ version: string; downloadAndInstall: () => Promise<void> } | null>(null);
@@ -131,6 +136,8 @@ function runCommand(id: string) {
   if (id === "cmd:copy") copyResult();
   else if (id === "cmd:copy-command") copyCommand();
   else if (id === "cmd:search-tabs") searchOpen.value = true;
+  else if (id === "cmd:snippets") openSnippets();
+  else if (id === "cmd:new-snippet") newSnippet();
   else if (id === "cmd:script") scriptOpen.value = true;
   else if (id === "cmd:workflow") workflowOpen.value = true;
   else if (id === "cmd:help") helpOpen.value = true;
@@ -233,6 +240,41 @@ function applyScriptResult(text: string, label = "Script") {
   workflowOpen.value = false;
   status.value = `${label} applied`;
   statusKind.value = "ok";
+}
+
+async function openSnippets() {
+  try { snippets.value = await listSnippets(); } catch (e) { showToast(String(e), "err"); return; }
+  snippetsOpen.value = true;
+}
+
+async function newSnippet() {
+  const sel = editorRef.value?.getSelection();
+  const text = sel ?? text.value;
+  if (!text.trim()) { showToast("Nothing to save", "err"); return; }
+  const name = window.prompt("Snippet name:");
+  if (!name?.trim()) return;
+  try {
+    await addSnippet(name.trim(), text);
+    showToast("Snippet saved", "ok");
+  } catch (e) { showToast(String(e), "err"); }
+}
+
+function insertSnippet(s: Snippet) {
+  const ed = editorRef.value;
+  if (!ed) return;
+  const range = ed.getSelectionRange();
+  if (range) ed.applyRange(range.from, range.to, s.text);
+  else ed.applyRange(0, ed.getDoc().length, s.text);
+  snippetsOpen.value = false;
+  status.value = `Snippet "${s.name}" inserted`;
+  statusKind.value = "ok";
+}
+
+async function removeSnippet(id: string) {
+  try {
+    await deleteSnippet(id);
+    snippets.value = snippets.value.filter((s) => s.id !== id);
+  } catch (e) { showToast(String(e), "err"); }
 }
 
 function onTabMatch(m: TabMatch) {
@@ -456,6 +498,7 @@ onBeforeUnmount(() => {
     <MarkdownPreview v-else :text="text" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
+    <Snippets :open="snippetsOpen" :snippets="snippets" @close="snippetsOpen = false" @insert="insertSnippet" @delete="removeSnippet" />
     <TabSearch :open="searchOpen" :tabs="tabs" @close="searchOpen = false" @select="onTabMatch" />
     <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
     <WorkflowRunner :open="workflowOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null"
