@@ -97,6 +97,37 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 Ok(ActionOutput::new(json))
             },
         )),
+        Box::new(
+            SimpleAction::new(
+                "toml-validate",
+                "Validate TOML",
+                "Check that input is valid TOML",
+                "structured",
+                &["toml", "validate"],
+                |input, _| {
+                    let _: toml::Value = input
+                        .parse()
+                        .map_err(|e| ActionError::new(format!("invalid TOML: {e}")))?;
+                    Ok(ActionOutput::new(input).with_info("valid TOML"))
+                },
+            )
+            .kind(textbop_core::ActionKind::Validator),
+        ),
+        Box::new(SimpleAction::new(
+            "toml-format",
+            "Format TOML",
+            "Re-format TOML with consistent indentation",
+            "structured",
+            &["toml", "format"],
+            |input, _| {
+                let v: toml::Value = input
+                    .parse()
+                    .map_err(|e| ActionError::new(format!("invalid TOML: {e}")))?;
+                let out = toml::to_string_pretty(&v)
+                    .map_err(|e| ActionError::new(format!("TOML conversion failed: {e}")))?;
+                Ok(ActionOutput::new(out))
+            },
+        )),
         Box::new(SimpleAction::new(
             "csv-to-json",
             "CSV to JSON",
@@ -480,6 +511,14 @@ mod tests {
         let json = run("yaml-to-json", &yaml, serde_json::json!({})).unwrap();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["a"], 1);
+    }
+
+    #[test]
+    fn toml_validate_and_format() {
+        assert!(run("toml-validate", "a = 1", serde_json::json!({})).is_ok());
+        assert!(run("toml-validate", "a = ", serde_json::json!({})).is_err());
+        let out = run("toml-format", "a=1\n[b]\nc=2", serde_json::json!({})).unwrap();
+        assert!(out.contains("a = 1"));
     }
 
     #[test]

@@ -13,7 +13,7 @@
 ## Open
 
 - [x] CI workflows (fmt/clippy/tests/frontend/build)
-- [ ] Property/fuzz tests for core actions
+- [x] Property/fuzz tests for core actions
 - [x] Release workflow (tag-triggered, Linux + macOS binaries)
 - [x] Linux installer + auto updater (Tauri updater + `textbop update`)
 - [x] Pin the Linux release baseline and require an AppImage launch smoke test in CI
