@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Copy-as-command palette command: copy just the command line (strip comments/whitespace)
+- Search tabs palette command: find a match across all tabs, jump to it
+- Snippet library: named snippets stored as JSON via Tauri, searchable from palette, insertable into any tab
+
 ## 0.3.3
 
 - Settings panel: grid layout for action buttons, full-width Close
