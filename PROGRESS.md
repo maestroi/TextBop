@@ -16,6 +16,9 @@
 - 2026-12-04: Tabs, diff preview (LCS line diff), palette favorites/recents, format detection, Ctrl+Enter re-run, autoRun, portable config export/import, CSP.
 - 2026-12-04: Help modal (features, actions by category, example scripts/workflows); fixed script prelude null-selection bug (state.text returned undefined when no selection).
 
+## 2026-12-06
+- Desktop undo/redo: toolbar buttons + Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (global when editor not focused; CodeMirror historyKeymap when focused). Tab switch recreates the editor view so history is per-tab.
+
 ## 2026-12-05
 - Linux installer (install.sh + .deb/.AppImage) and auto updater (Tauri updater + `textbop update`)
 - Pin Linux releases to Ubuntu 24.04 LTS and run the packaged AppImage under Xvfb before artifact upload. Manual workflow runs build and test without creating a release.

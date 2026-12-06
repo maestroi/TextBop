@@ -3,10 +3,10 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { EditorView, lineNumbers } from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
 import { json } from "@codemirror/lang-json";
-import { history } from "@codemirror/commands";
+import { history, undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
 
 const props = defineProps<{ value: string; fontSize: number; dark: boolean }>();
-const emit = defineEmits<{ (e: "update:value", v: string): void; (e: "selection", sel: string | null): void }>();
+const emit = defineEmits<{ (e: "update:value", v: string): void; (e: "selection", sel: string | null): void; (e: "history"): void }>();
 
 const host = ref<HTMLDivElement | null>(null);
 let view: EditorView | null = null;
@@ -53,6 +53,7 @@ function createView() {
       EditorView.updateListener.of((u) => {
         if (u.docChanged) emit("update:value", u.state.doc.toString());
         if (u.selectionSet || u.docChanged) emitSelection();
+        emit("history");
       }),
       themeCompartment.of(themeExtension()),
       baseThemeExtension(),
@@ -67,7 +68,9 @@ onMounted(createView);
 watch(() => props.value, (v) => {
   if (!view) return;
   if (view.state.doc.toString() !== v) {
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } });
+    // Tab switch: recreate the view so history starts fresh per tab
+    view.destroy();
+    createView();
   }
 });
 
@@ -109,8 +112,12 @@ function applyRange(from: number, to: number, text: string) {
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
 }
 function focus() { view?.focus(); }
+function doUndo() { if (view) undo(view); }
+function doRedo() { if (view) redo(view); }
+function canUndo() { return view ? undoDepth(view.state) > 0 : false; }
+function canRedo() { return view ? redoDepth(view.state) > 0 : false; }
 
-defineExpose({ getView, getSelection, getSelectionRange, getCaret, getDoc, replaceSelection, applyRange, focus });
+defineExpose({ getView, getSelection, getSelectionRange, getCaret, getDoc, replaceSelection, applyRange, focus, doUndo, doRedo, canUndo, canRedo });
 
 onBeforeUnmount(() => { view?.destroy(); view = null; });
 </script>

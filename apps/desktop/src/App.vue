@@ -36,6 +36,8 @@ const status = ref("Ready");
 const statusKind = ref<"ok" | "err" | "info">("info");
 const toast = ref<{ msg: string; kind: "ok" | "err" } | null>(null);
 const editorRef = ref<InstanceType<typeof Editor> | null>(null);
+const canUndo = ref(false);
+const canRedo = ref(false);
 const busy = ref(false);
 const requestCounter = ref(0);
 const staleResult = ref<{ snapshot: TransformSnapshot; result: ActionResult } | null>(null);
@@ -276,11 +278,27 @@ function onKeydown(e: KeyboardEvent) {
   }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") { e.preventDefault(); closeTab(activeTabId.value); }
   else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.shiftKey)) {
+    if (!isEditorFocused()) { e.preventDefault(); doUndo(); }
+  }
+  else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
+    if (!isEditorFocused()) { e.preventDefault(); doRedo(); }
+  }
+}
+function isEditorFocused() {
+  const el = document.activeElement;
+  return !!el && !!el.closest(".editor-wrap");
 }
 
 function onEditorSelection(sel: string | null) {
   selection.value = sel;
 }
+function onEditorHistory() {
+  canUndo.value = editorRef.value?.canUndo() ?? false;
+  canRedo.value = editorRef.value?.canRedo() ?? false;
+}
+function doUndo() { editorRef.value?.doUndo(); }
+function doRedo() { editorRef.value?.doRedo(); }
 const selection = ref<string | null>(null);
 
 function onEditorValue(v: string) {
@@ -380,6 +398,8 @@ onBeforeUnmount(() => {
     <div class="toolbar">
       <strong>TextBop</strong>
       <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
+      <button class="icon-btn" :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="doUndo">↶</button>
+      <button class="icon-btn" :disabled="!canRedo" title="Redo (Ctrl+Shift+Z)" @click="doRedo">↷</button>
       <span class="spacer" />
       <span v-if="busy" class="busy">Running…</span>
       <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
@@ -392,7 +412,7 @@ onBeforeUnmount(() => {
       <button class="tab-add" @click="addTab">+</button>
     </div>
     <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
-            @update:value="onEditorValue" @selection="onEditorSelection" />
+            @update:value="onEditorValue" @selection="onEditorSelection" @history="onEditorHistory" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
     <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
