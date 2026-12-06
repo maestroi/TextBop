@@ -36,7 +36,7 @@
 - [ ] Snippet library: named, tagged, reusable snippets (markdown, commands, scripts), searchable from palette, insertable into any tab
 - [ ] Snippet export/import: share snippets across machines as a JSON file (no network)
 - [ ] Search across all tabs: find a snippet in any tab from the palette
-- [ ] Markdown preview: rendered vs raw toggle for markdown snippets
+- [x] Markdown preview: rendered vs raw toggle for markdown snippets
 - [ ] Snippet templates: starter templates (Ubuntu command, Markdown note, Script)
 - [ ] Copy-as-command: copy just the command line (strip comments/whitespace)
 - [ ] Snippet metadata: name + tags + description per snippet, shown in palette

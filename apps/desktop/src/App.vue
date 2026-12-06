@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
 import ParamModal from "./components/ParamModal.vue";
+import MarkdownPreview from "./components/MarkdownPreview.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
 import HelpModal from "./components/HelpModal.vue";
 import Palette, { type CommandInfo } from "./components/Palette.vue";
@@ -48,6 +49,7 @@ const favorites = ref<string[]>(loadFavorites());
 const lastActionId = ref<string | null>(null);
 const scriptOpen = ref(false);
 const paramModal = ref<{ id: string; name: string; params: import("./lib/api").ParamSpec[] } | null>(null);
+const previewMode = ref(false);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
 const updateStatus = ref("");
@@ -411,9 +413,10 @@ onBeforeUnmount(() => {
   <div class="app">
     <div class="toolbar">
       <strong>TextBop</strong>
-      <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
+      <button class="search-btn" :disabled="previewMode" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
       <button class="icon-btn" :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="doUndo">↶</button>
       <button class="icon-btn" :disabled="!canRedo" title="Redo (Ctrl+Shift+Z)" @click="doRedo">↷</button>
+      <button class="icon-btn" :class="{ on: previewMode }" title="Toggle markdown preview" @click="previewMode = !previewMode">M</button>
       <span class="spacer" />
       <span v-if="busy" class="busy">Running…</span>
       <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
@@ -425,8 +428,9 @@ onBeforeUnmount(() => {
       </div>
       <button class="tab-add" @click="addTab">+</button>
     </div>
-    <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
+    <Editor v-if="!previewMode" ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
             @update:value="onEditorValue" @selection="onEditorSelection" @history="onEditorHistory" />
+    <MarkdownPreview v-else :text="text" />
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
     <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
