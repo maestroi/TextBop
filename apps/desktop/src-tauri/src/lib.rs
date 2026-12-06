@@ -18,7 +18,9 @@ fn snippets_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 
 fn load_snippets(app: &tauri::AppHandle) -> Result<Vec<Snippet>, String> {
     let path = snippets_path(app)?;
-    if !path.exists() { return Ok(vec![]); }
+    if !path.exists() {
+        return Ok(vec![]);
+    }
     let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     serde_json::from_str(&raw).map_err(|e| e.to_string())
 }
@@ -42,10 +44,19 @@ fn add_snippet(app: tauri::AppHandle, name: String, text: String) -> Result<Snip
     }
     let mut snippets = load_snippets(&app)?;
     let snippet = Snippet {
-        id: format!("s{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis()),
+        id: format!(
+            "s{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|e| e.to_string())?
+                .as_millis()
+        ),
         name,
         text,
-        created_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs(),
+        created_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs(),
     };
     snippets.push(snippet.clone());
     save_snippets(&app, &snippets)?;
