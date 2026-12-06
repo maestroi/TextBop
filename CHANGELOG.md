@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Show current version in Settings panel
+
 ## 0.4.0
 
 - Copy-as-command palette command: copy just the command line (strip comments/whitespace)

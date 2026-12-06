@@ -19,6 +19,7 @@ import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./lib/tabs";
 import { extractCommand } from "./lib/command";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { getVersion } from "@tauri-apps/api/app";
 
 interface Tab { id: string; title: string; text: string; revision: number; }
 
@@ -62,6 +63,7 @@ const helpOpen = ref(false);
 const searchOpen = ref(false);
 const snippetsOpen = ref(false);
 const snippets = ref<Snippet[]>([]);
+const version = ref("");
 const updateStatus = ref("");
 const updateBusy = ref(false);
 const pendingUpdate = ref<{ version: string; downloadAndInstall: () => Promise<void> } | null>(null);
@@ -466,6 +468,7 @@ onMounted(async () => {
   try { actions.value = await listActions(); } catch (e) { status.value = String(e); statusKind.value = "err"; }
   window.addEventListener("keydown", onKeydown);
   checkForUpdates();
+  getVersion().then((v) => (version.value = v)).catch(() => {});
 });
 
 onBeforeUnmount(() => {
@@ -531,6 +534,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="settingsOpen" class="settings-panel">
       <h2>Settings</h2>
+      <div class="version-line">v{{ version }}</div>
       <label>Theme</label>
       <select :value="settings.theme" @change="settings.theme = $event.target.value; saveSettings()">
         <option value="dark">Dark</option>
