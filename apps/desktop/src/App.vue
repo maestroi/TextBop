@@ -4,7 +4,7 @@ import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
 import HelpModal from "./components/HelpModal.vue";
-import Palette from "./components/Palette.vue";
+import Palette, { type CommandInfo } from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, type ActionInfo, type ActionResult } from "./lib/api";
 import { loadSettings, saveSettings as persistSettings, type Settings } from "./lib/settings";
@@ -22,6 +22,13 @@ const tabs = ref<Tab[]>(savedTabs ?? [{ id: "t1", title: "Scratch", text: "", re
 const savedActive = loadActiveTabId();
 const activeTabId = ref(savedTabs?.some((t) => t.id === savedActive) ? savedActive! : tabs.value[0].id);
 const actions = ref<ActionInfo[]>([]);
+const commands: CommandInfo[] = [
+  { id: "cmd:copy", name: "Copy", description: "Copy selection (or document) to clipboard", category: "Commands" },
+  { id: "cmd:script", name: "Script", description: "Run a Boop-compatible script", category: "Commands" },
+  { id: "cmd:workflow", name: "Workflow", description: "Run a workflow", category: "Commands" },
+  { id: "cmd:help", name: "Help", description: "Help & features", category: "Commands" },
+  { id: "cmd:settings", name: "Settings", description: "Open settings", category: "Commands" },
+];
 const paletteOpen = ref(false);
 const settingsOpen = ref(false);
 const settings = ref<Settings>(loadSettings());
@@ -41,6 +48,7 @@ const workflowOpen = ref(false);
 const helpOpen = ref(false);
 const updateStatus = ref("");
 const updateBusy = ref(false);
+const pendingUpdate = ref<{ version: string; downloadAndInstall: () => Promise<void> } | null>(null);
 let toastTimer: number | undefined;
 let tabCounter = Math.max(0, ...tabs.value.map((t) => Number(t.id.replace(/\D/g, "")) || 0));
 
@@ -107,7 +115,17 @@ function toggleFavorite(id: string) {
   persistFavorites();
 }
 
+function runCommand(id: string) {
+  paletteOpen.value = false;
+  if (id === "cmd:copy") copyResult();
+  else if (id === "cmd:script") scriptOpen.value = true;
+  else if (id === "cmd:workflow") workflowOpen.value = true;
+  else if (id === "cmd:help") helpOpen.value = true;
+  else if (id === "cmd:settings") settingsOpen.value = true;
+}
+
 async function run(id: string) {
+  if (id.startsWith("cmd:")) { runCommand(id); return; }
   if (busy.value) return;
   paletteOpen.value = false;
   const snapshot = captureSnapshot();
@@ -278,15 +296,35 @@ async function checkForUpdates() {
   try {
     const update = await check();
     if (!update) { updateStatus.value = "You are up to date."; return; }
-    updateStatus.value = `Downloading ${update.version}…`;
+    pendingUpdate.value = update;
+    updateStatus.value = `Update ${update.version} available`;
+  } catch (e) {
+    updateStatus.value = `Update check failed: ${e}`;
+  } finally {
+    updateBusy.value = false;
+  }
+}
+
+async function installUpdate() {
+  const update = pendingUpdate.value;
+  if (!update || updateBusy.value) return;
+  updateBusy.value = true;
+  updateStatus.value = `Downloading ${update.version}…`;
+  try {
     await update.downloadAndInstall();
     updateStatus.value = "Installing…";
     await relaunch();
   } catch (e) {
     updateStatus.value = `Update failed: ${e}`;
+    pendingUpdate.value = null;
   } finally {
     updateBusy.value = false;
   }
+}
+
+function dismissUpdate() {
+  pendingUpdate.value = null;
+  updateStatus.value = "Update available — skipped";
 }
 
 function saveSettings() { persistSettings(settings.value); applyTheme(); }
@@ -341,12 +379,7 @@ onBeforeUnmount(() => {
   <div class="app">
     <div class="toolbar">
       <strong>TextBop</strong>
-      <button @click="togglePalette">Search actions (Ctrl+B)</button>
-      <button @click="copyResult">Copy</button>
-      <button @click="scriptOpen = true">Script</button>
-      <button @click="workflowOpen = true">Workflow</button>
-      <button @click="helpOpen = true">Help</button>
-      <button @click="settingsOpen = !settingsOpen">Settings</button>
+      <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
       <span class="spacer" />
       <span v-if="busy" class="busy">Running…</span>
       <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
@@ -367,7 +400,7 @@ onBeforeUnmount(() => {
                     @close="workflowOpen = false" @apply="(t) => applyScriptResult(t, 'Workflow')" />
     <ScriptRunner :open="scriptOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null" :caret="editorRef?.getCaret() ?? 0"
                   @close="scriptOpen = false" @apply="applyScriptResult" />
-    <Palette :open="paletteOpen" :actions="actions" :recents="recents" :favorites="favorites"
+    <Palette :open="paletteOpen" :actions="actions" :commands="commands" :recents="recents" :favorites="favorites"
              @select="run" @close="paletteOpen = false" @toggle-favorite="toggleFavorite" />
     <div v-if="staleResult" class="stale-panel">
       <span>Document changed during execution. Enter apply · Esc discard</span>
@@ -399,16 +432,31 @@ onBeforeUnmount(() => {
       <label>Font size</label>
       <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
       <label class="check"><input type="checkbox" :checked="settings.diffPreview" @change="settings.diffPreview = $event.target.checked; saveSettings()" /> Diff preview before applying</label>
-      <div class="row">
-        <button @click="checkForUpdates" :disabled="updateBusy">Check for updates</button>
+      <div class="update-box">
+        <button class="btn-block" @click="checkForUpdates" :disabled="updateBusy">Check for updates</button>
         <span v-if="updateStatus" class="update-status">{{ updateStatus }}</span>
       </div>
-      <div class="row">
+      <div class="btn-grid">
         <button @click="exportConfig">Export config</button>
         <button @click="importConfig">Import config</button>
         <button @click="clearSavedTabs">Clear saved tabs</button>
         <button @click="resetSettings">Reset settings</button>
-        <button @click="settingsOpen = false">Close</button>
+      </div>
+      <button class="btn-block btn-close" @click="settingsOpen = false">Close</button>
+    </div>
+    <div v-if="pendingUpdate" class="script-overlay" @click.self="dismissUpdate">
+      <div class="script-modal update-modal">
+        <div class="script-head">
+          <h3>Update available</h3>
+          <button class="script-close" @click="dismissUpdate">×</button>
+        </div>
+        <div class="update-body">
+          <p>TextBop {{ pendingUpdate.version }} is available. Update now?</p>
+          <div class="script-actions">
+            <button @click="dismissUpdate">Later</button>
+            <button class="btn-primary" @click="installUpdate" :disabled="updateBusy">Update now</button>
+          </div>
+        </div>
       </div>
     </div>
     <div v-if="toast" class="toast" :class="toast.kind">{{ toast.msg }}</div>

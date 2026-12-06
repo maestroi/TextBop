@@ -3,9 +3,12 @@ import { computed, ref, watch } from "vue";
 import Fuse from "fuse.js";
 import type { ActionInfo } from "../lib/api";
 
+export interface CommandInfo { id: string; name: string; description: string; category: string; }
+
 const props = defineProps<{
   open: boolean;
   actions: ActionInfo[];
+  commands: CommandInfo[];
   recents: string[];
   favorites: string[];
 }>();
@@ -19,7 +22,9 @@ const query = ref("");
 const active = ref(0);
 const input = ref<HTMLInputElement | null>(null);
 
-const fuse = computed(() => new Fuse(props.actions, {
+const all = computed(() => [...props.commands, ...props.actions]);
+
+const fuse = computed(() => new Fuse(all.value, {
   keys: ["name", "id", "description", "tags", "aliases", "category"],
   threshold: 0.35,
   ignoreLocation: true,
@@ -30,8 +35,8 @@ const results = computed(() => {
     const fav = props.favorites.map((id) => props.actions.find((a) => a.id === id)).filter(Boolean) as ActionInfo[];
     const rec = props.recents.map((id) => props.actions.find((a) => a.id === id)).filter(Boolean) as ActionInfo[];
     const seen = new Set<string>();
-    const merged: ActionInfo[] = [];
-    for (const a of [...fav, ...rec]) {
+    const merged: (ActionInfo | CommandInfo)[] = [];
+    for (const a of [...props.commands, ...fav, ...rec]) {
       if (!seen.has(a.id)) { seen.add(a.id); merged.push(a); }
     }
     return merged.slice(0, 12);
@@ -63,7 +68,7 @@ function onKey(e: KeyboardEvent) {
             <div class="name">{{ a.name }}</div>
             <div class="desc">{{ a.description }}</div>
           </div>
-          <button class="fav" :class="{ on: favorites.includes(a.id) }" title="Toggle favorite"
+          <button v-if="!a.id.startsWith('cmd:')" class="fav" :class="{ on: favorites.includes(a.id) }" title="Toggle favorite"
                   @click.stop="emit('toggle-favorite', a.id)">★</button>
           <div class="cat">{{ a.category }}</div>
         </div>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- Settings panel: grid layout for action buttons, full-width Close
+- Startup update check now asks before installing (modal)
+- Toolbar: search button is the single primary action; Copy/Script/Workflow/Help/Settings moved into the search palette
+
 ## 0.2.0
 
 - Editor line numbers
