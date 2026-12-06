@@ -136,3 +136,10 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .toolbar .search-btn kbd { font: inherit; font-size: 11px; opacity: 0.7; margin-left: 6px; }
 .toolbar .icon-btn { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 4px 10px; font-size: 16px; line-height: 1; }
 .toolbar .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.param-body { padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.param-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.param-label { font-weight: 600; }
+.param-desc { color: var(--muted); font-size: 11px; }
+.param-input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-sizing: border-box; }
+.param-textarea { resize: vertical; font-family: monospace; }
+.param-cancel { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 6px 12px; cursor: pointer; }

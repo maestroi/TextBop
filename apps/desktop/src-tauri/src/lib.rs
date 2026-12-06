@@ -11,6 +11,7 @@ struct ActionInfo {
     aliases: Vec<String>,
     bias: f32,
     kind: String,
+    params: Vec<textbop_core::ParamSpec>,
 }
 
 #[derive(Serialize)]
@@ -48,6 +49,7 @@ fn list_actions() -> Vec<ActionInfo> {
             aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
             bias: a.bias(),
             kind: kind_str(a.kind()).to_string(),
+            params: a.params(),
         })
         .collect()
 }
@@ -66,6 +68,7 @@ fn search_actions(query: String, limit: Option<usize>) -> Vec<ActionInfo> {
             aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
             bias: a.bias(),
             kind: kind_str(a.kind()).to_string(),
+            params: a.params(),
         })
         .collect()
 }

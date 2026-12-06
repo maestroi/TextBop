@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Editor from "./components/Editor.vue";
 import ScriptRunner from "./components/ScriptRunner.vue";
+import ParamModal from "./components/ParamModal.vue";
 import WorkflowRunner from "./components/WorkflowRunner.vue";
 import HelpModal from "./components/HelpModal.vue";
 import Palette, { type CommandInfo } from "./components/Palette.vue";
@@ -46,6 +47,7 @@ const recents = ref<string[]>(loadRecents());
 const favorites = ref<string[]>(loadFavorites());
 const lastActionId = ref<string | null>(null);
 const scriptOpen = ref(false);
+const paramModal = ref<{ id: string; name: string; params: import("./lib/api").ParamSpec[] } | null>(null);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
 const updateStatus = ref("");
@@ -126,16 +128,22 @@ function runCommand(id: string) {
   else if (id === "cmd:settings") settingsOpen.value = true;
 }
 
-async function run(id: string) {
+async function run(id: string, params: Record<string, unknown> = {}) {
   if (id.startsWith("cmd:")) { runCommand(id); return; }
   if (busy.value) return;
+  const action = actions.value.find((a) => a.id === id);
+  if (action && action.params.length > 0 && Object.keys(params).length === 0) {
+    paletteOpen.value = false;
+    paramModal.value = { id, name: action.name, params: action.params };
+    return;
+  }
   paletteOpen.value = false;
   const snapshot = captureSnapshot();
   if (!snapshot) return;
   snapshot.actionId = id;
   busy.value = true;
   try {
-    const res = await runAction(id, snapshot.input);
+    const res = await runAction(id, snapshot.input, params);
     if (isStale(snapshot, activeTab.value.revision)) {
       staleResult.value = { snapshot, result: res };
       status.value = `${id}: document changed during execution`;
@@ -168,6 +176,12 @@ async function run(id: string) {
   } finally {
     busy.value = false;
   }
+}
+
+function submitParams(params: Record<string, unknown>) {
+  const pending = paramModal.value;
+  paramModal.value = null;
+  if (pending) run(pending.id, params);
 }
 
 function applyDiff() {
@@ -418,6 +432,8 @@ onBeforeUnmount(() => {
     <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
     <WorkflowRunner :open="workflowOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null"
                     @close="workflowOpen = false" @apply="(t) => applyScriptResult(t, 'Workflow')" />
+    <ParamModal :open="paramModal !== null" :action-name="paramModal?.name ?? ''" :params="paramModal?.params ?? []"
+                @close="paramModal = null" @submit="submitParams" />
     <ScriptRunner :open="scriptOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null" :caret="editorRef?.getCaret() ?? 0"
                   @close="scriptOpen = false" @apply="applyScriptResult" />
     <Palette :open="paletteOpen" :actions="actions" :commands="commands" :recents="recents" :favorites="favorites"

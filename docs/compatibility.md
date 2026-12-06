@@ -18,3 +18,4 @@ Not yet supported:
 - `textbop list` — list all actions
 - `textbop describe <id>` — show action metadata
 - `textbop run <id>` — stdin → stdout, exit codes: 0 ok, 1 error, 2 usage
+- `textbop script <file>` — run a Boop-compatible script file against stdin

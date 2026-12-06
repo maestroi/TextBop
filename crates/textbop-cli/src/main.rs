@@ -25,6 +25,11 @@ enum Cmd {
         #[arg(long, default_value = "{}")]
         params: String,
     },
+    /// Run a Boop-compatible script file against stdin
+    Script {
+        /// Path to the .js script file
+        file: String,
+    },
     /// List available actions
     List {
         /// Emit JSON
@@ -172,6 +177,32 @@ fn run() -> Result<()> {
                 for p in a.params() {
                     println!("param: {} ({:?})", p.name, p.ty);
                 }
+            }
+        }
+        Cmd::Script { file } => {
+            let source = std::fs::read_to_string(&file)
+                .with_context(|| format!("failed to read script: {file}"))?;
+            let mut input = String::new();
+            std::io::stdin()
+                .read_to_string(&mut input)
+                .context("failed to read stdin")?;
+            let input_ref = textbop_scripting::ScriptInput::new(&input);
+            let out = textbop_scripting::run_script(
+                &source,
+                &input_ref,
+                std::time::Duration::from_secs(2),
+                64 * 1024 * 1024,
+            )
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+            let mut stdout = std::io::stdout().lock();
+            stdout
+                .write_all(out.text.as_deref().unwrap_or(&input).as_bytes())
+                .context("failed to write stdout")?;
+            for i in &out.info {
+                eprintln!("info: {i}");
+            }
+            for e in &out.errors {
+                eprintln!("error: {e}");
             }
         }
         Cmd::Update => {

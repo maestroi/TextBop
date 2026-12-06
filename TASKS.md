@@ -19,7 +19,7 @@
 - [x] Pin the Linux release baseline and require an AppImage launch smoke test in CI
 - [ ] Verify the signed release AppImage on a clean Mint 22 install with FUSE
 - [x] Desktop: undo/redo wiring
-- [ ] Script runner UI
+- [x] Script runner UI
 
 ## Phase 1 (2026-12-04)
 

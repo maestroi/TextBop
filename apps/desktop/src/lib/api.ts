@@ -1,5 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export interface ParamSpec {
+  name: string;
+  label: string;
+  description: string;
+  ty: "String" | "Multiline" | "Int" | "Decimal" | "Bool" | { Enum: string[] };
+  default?: unknown;
+  required?: boolean;
+  min?: number;
+  max?: number;
+  sensitive?: boolean;
+}
+
 export interface ActionInfo {
   id: string;
   name: string;
@@ -9,6 +21,7 @@ export interface ActionInfo {
   aliases: string[];
   bias: number;
   kind: string;
+  params: ParamSpec[];
 }
 
 export interface ActionResult {

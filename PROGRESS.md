@@ -17,6 +17,8 @@
 - 2026-12-04: Help modal (features, actions by category, example scripts/workflows); fixed script prelude null-selection bug (state.text returned undefined when no selection).
 
 ## 2026-12-06
+- CLI: `textbop script <file>` runs a Boop-compatible script against stdin.
+- Desktop: param form modal for actions with typed params (Enum/Int/Decimal/Bool/String/Multiline), params exposed via list/search commands.
 - Desktop undo/redo: toolbar buttons + Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (global when editor not focused; CodeMirror historyKeymap when focused). Tab switch recreates the editor view so history is per-tab.
 
 ## 2026-12-05
