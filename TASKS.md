@@ -30,3 +30,13 @@
 - [x] Typed action parameters (ParamSpec/ParamType, CLI --json, run validation)
 - [x] Tabs (scratchpad), diff preview, palette recents/favorites, format detection, shortcuts, portable config, CSP
 - [x] Help modal: features list, actions by category, example scripts/workflows
+
+## Scratchpad features (2026-12-07)
+
+- [ ] Snippet library: named, tagged, reusable snippets (markdown, commands, scripts), searchable from palette, insertable into any tab
+- [ ] Snippet export/import: share snippets across machines as a JSON file (no network)
+- [ ] Search across all tabs: find a snippet in any tab from the palette
+- [ ] Markdown preview: rendered vs raw toggle for markdown snippets
+- [ ] Snippet templates: starter templates (Ubuntu command, Markdown note, Script)
+- [ ] Copy-as-command: copy just the command line (strip comments/whitespace)
+- [ ] Snippet metadata: name + tags + description per snippet, shown in palette
