@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- Fix updater: keep update object out of Vue ref
+
 ## 0.4.5
 
 - (test release for updater)
