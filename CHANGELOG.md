@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Detect markdown before yaml
+
 ## 0.4.3
 
 - Auto split-screen markdown preview (editor left, preview right)

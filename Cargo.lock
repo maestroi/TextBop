@@ -4599,7 +4599,7 @@ dependencies = [
 
 [[package]]
 name = "textbop-actions"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "base64 0.22.1",
  "bs58",
@@ -4629,7 +4629,7 @@ dependencies = [
 
 [[package]]
 name = "textbop-cli"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -4644,7 +4644,7 @@ dependencies = [
 
 [[package]]
 name = "textbop-core"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -4653,7 +4653,7 @@ dependencies = [
 
 [[package]]
 name = "textbop-desktop"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -4669,7 +4669,7 @@ dependencies = [
 
 [[package]]
 name = "textbop-scripting"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "rquickjs",
  "serde",
