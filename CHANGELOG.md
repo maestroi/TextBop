@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- (test release for updater)
+
 ## 0.4.4
 
 - Detect markdown before yaml
