@@ -65,7 +65,8 @@ const snippetsOpen = ref(false);
 const snippets = ref<Snippet[]>([]);
 const version = ref("");
 const updateBusy = ref(false);
-const pendingUpdate = ref<{ version: string; downloadAndInstall: () => Promise<void> } | null>(null);
+const pendingUpdateVersion = ref<string | null>(null);
+let pendingUpdate: { version: string; downloadAndInstall: () => Promise<void> } | null = null;
 let toastTimer: number | undefined;
 let tabCounter = Math.max(0, ...tabs.value.map((t) => Number(t.id.replace(/\D/g, "")) || 0));
 
@@ -397,7 +398,8 @@ async function checkForUpdates() {
   try {
     const update = await check();
     if (!update) { showToast("You are up to date."); return; }
-    pendingUpdate.value = update;
+    pendingUpdate = update;
+    pendingUpdateVersion.value = update.version;
     showToast(`Update ${update.version} available`);
   } catch (e) {
     showToast(`Update check failed: ${e}`, "err");
@@ -407,7 +409,7 @@ async function checkForUpdates() {
 }
 
 async function installUpdate() {
-  const update = pendingUpdate.value;
+  const update = pendingUpdate;
   if (!update || updateBusy.value) return;
   updateBusy.value = true;
   showToast(`Downloading ${update.version}…`);
@@ -417,14 +419,16 @@ async function installUpdate() {
     await relaunch();
   } catch (e) {
     showToast(`Update failed: ${e}`, "err");
-    pendingUpdate.value = null;
+    pendingUpdate = null;
+    pendingUpdateVersion.value = null;
   } finally {
     updateBusy.value = false;
   }
 }
 
 function dismissUpdate() {
-  pendingUpdate.value = null;
+  pendingUpdate = null;
+  pendingUpdateVersion.value = null;
   showToast("Update available — skipped");
 }
 
@@ -552,14 +556,14 @@ onBeforeUnmount(() => {
       </div>
       <button class="btn-block btn-close" @click="settingsOpen = false">Close</button>
     </div>
-    <div v-if="pendingUpdate" class="script-overlay" @click.self="dismissUpdate">
+    <div v-if="pendingUpdateVersion" class="script-overlay" @click.self="dismissUpdate">
       <div class="script-modal update-modal">
         <div class="script-head">
           <h3>Update available</h3>
           <button class="script-close" @click="dismissUpdate">×</button>
         </div>
         <div class="update-body">
-          <p>TextBop {{ pendingUpdate.version }} is available. Update now?</p>
+          <p>TextBop {{ pendingUpdateVersion }} is available. Update now?</p>
           <div class="script-actions">
             <button @click="dismissUpdate">Later</button>
             <button class="btn-primary" @click="installUpdate" :disabled="updateBusy">Update now</button>
