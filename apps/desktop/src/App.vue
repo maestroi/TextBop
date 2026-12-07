@@ -37,6 +37,7 @@ const commands: CommandInfo[] = [
   { id: "cmd:script", name: "Script", description: "Run a Boop-compatible script", category: "Commands" },
   { id: "cmd:workflow", name: "Workflow", description: "Run a workflow", category: "Commands" },
   { id: "cmd:help", name: "Help", description: "Help & features", category: "Commands" },
+  { id: "cmd:check-updates", name: "Check for updates", description: "Check for a new version", category: "Commands" },
   { id: "cmd:settings", name: "Settings", description: "Open settings", category: "Commands" },
 ];
 const paletteOpen = ref(false);
@@ -64,7 +65,6 @@ const searchOpen = ref(false);
 const snippetsOpen = ref(false);
 const snippets = ref<Snippet[]>([]);
 const version = ref("");
-const updateStatus = ref("");
 const updateBusy = ref(false);
 const pendingUpdate = ref<{ version: string; downloadAndInstall: () => Promise<void> } | null>(null);
 let toastTimer: number | undefined;
@@ -143,6 +143,7 @@ function runCommand(id: string) {
   else if (id === "cmd:script") scriptOpen.value = true;
   else if (id === "cmd:workflow") workflowOpen.value = true;
   else if (id === "cmd:help") helpOpen.value = true;
+  else if (id === "cmd:check-updates") checkForUpdates();
   else if (id === "cmd:settings") settingsOpen.value = true;
 }
 
@@ -393,14 +394,13 @@ function onEditorValue(v: string) {
 async function checkForUpdates() {
   if (updateBusy.value) return;
   updateBusy.value = true;
-  updateStatus.value = "Checking for updates…";
   try {
     const update = await check();
-    if (!update) { updateStatus.value = "You are up to date."; return; }
+    if (!update) { showToast("You are up to date."); return; }
     pendingUpdate.value = update;
-    updateStatus.value = `Update ${update.version} available`;
+    showToast(`Update ${update.version} available`);
   } catch (e) {
-    updateStatus.value = `Update check failed: ${e}`;
+    showToast(`Update check failed: ${e}`, "err");
   } finally {
     updateBusy.value = false;
   }
@@ -410,13 +410,13 @@ async function installUpdate() {
   const update = pendingUpdate.value;
   if (!update || updateBusy.value) return;
   updateBusy.value = true;
-  updateStatus.value = `Downloading ${update.version}…`;
+  showToast(`Downloading ${update.version}…`);
   try {
     await update.downloadAndInstall();
-    updateStatus.value = "Installing…";
+    showToast("Installing…");
     await relaunch();
   } catch (e) {
-    updateStatus.value = `Update failed: ${e}`;
+    showToast(`Update failed: ${e}`, "err");
     pendingUpdate.value = null;
   } finally {
     updateBusy.value = false;
@@ -425,7 +425,7 @@ async function installUpdate() {
 
 function dismissUpdate() {
   pendingUpdate.value = null;
-  updateStatus.value = "Update available — skipped";
+  showToast("Update available — skipped");
 }
 
 function saveSettings() { persistSettings(settings.value); applyTheme(); }
@@ -543,10 +543,6 @@ onBeforeUnmount(() => {
       <label>Font size</label>
       <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
       <label class="check"><input type="checkbox" :checked="settings.diffPreview" @change="settings.diffPreview = $event.target.checked; saveSettings()" /> Diff preview before applying</label>
-      <div class="update-box">
-        <button class="btn-block" @click="checkForUpdates" :disabled="updateBusy">Check for updates</button>
-        <span v-if="updateStatus" class="update-status">{{ updateStatus }}</span>
-      </div>
       <div class="btn-grid">
         <button @click="exportConfig">Export config</button>
         <button @click="importConfig">Import config</button>
