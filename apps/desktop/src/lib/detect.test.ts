@@ -8,3 +8,9 @@ describe("detectFormat", () => {
   it("markdown", () => expect(detectFormat("# Title\n\nbody")).toBe("markdown"));
   it("text", () => expect(detectFormat("just some words")).toBe("text"));
 });
+
+describe("detectFormat markdown precedence", () => {
+  it("markdown with a colon line is markdown, not yaml", () => {
+    expect(detectFormat("# Title\n\nManual: download the tarball\n")).toBe("markdown");
+  });
+});
