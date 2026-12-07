@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Auto split-screen markdown preview (editor left, preview right)
+
 ## 0.4.2
 
 - Move check-for-updates into search actions
