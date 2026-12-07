@@ -58,7 +58,6 @@ const favorites = ref<string[]>(loadFavorites());
 const lastActionId = ref<string | null>(null);
 const scriptOpen = ref(false);
 const paramModal = ref<{ id: string; name: string; params: import("./lib/api").ParamSpec[] } | null>(null);
-const previewMode = ref(false);
 const workflowOpen = ref(false);
 const helpOpen = ref(false);
 const searchOpen = ref(false);
@@ -75,6 +74,7 @@ const text = computed(() => activeTab.value.text);
 const chars = computed(() => text.value.length);
 const lines = computed(() => text.value.split("\n").length);
 const format = computed(() => detectFormat(text.value));
+const showPreview = computed(() => format.value === "markdown" || (selection.value !== null && detectFormat(selection.value) === "markdown"));
 
 function loadRecents(): string[] {
   try { return JSON.parse(localStorage.getItem("textbop.recents") ?? "[]"); } catch { return []; }
@@ -481,10 +481,9 @@ onBeforeUnmount(() => {
   <div class="app">
     <div class="toolbar">
       <strong>TextBop</strong>
-      <button class="search-btn" :disabled="previewMode" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
+      <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
       <button class="icon-btn" :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="doUndo">↶</button>
       <button class="icon-btn" :disabled="!canRedo" title="Redo (Ctrl+Shift+Z)" @click="doRedo">↷</button>
-      <button class="icon-btn" :class="{ on: previewMode }" title="Toggle markdown preview" @click="previewMode = !previewMode">M</button>
       <span class="spacer" />
       <span v-if="busy" class="busy">Running…</span>
       <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
@@ -496,9 +495,11 @@ onBeforeUnmount(() => {
       </div>
       <button class="tab-add" @click="addTab">+</button>
     </div>
-    <Editor v-if="!previewMode" ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
-            @update:value="onEditorValue" @selection="onEditorSelection" @history="onEditorHistory" />
-    <MarkdownPreview v-else :text="text" />
+    <div class="split">
+      <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
+              @update:value="onEditorValue" @selection="onEditorSelection" @history="onEditorHistory" />
+      <MarkdownPreview v-if="showPreview" :text="text" />
+    </div>
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
     <Snippets :open="snippetsOpen" :snippets="snippets" @close="snippetsOpen = false" @insert="insertSnippet" @delete="removeSnippet" />
