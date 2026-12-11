@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.7
+
+- Snippet safety: palette no longer deletes snippets on Backspace/Delete; insert goes at the caret; naming uses an inline modal
+- Diff preview and `text-diff` capped at 2,000 lines to prevent O(n·m) freezes
+- `textbop update` and install.sh verify SHA-256 checksums; releases publish `.sha256` assets
+- xml-format keeps entity references, comments, CDATA and XML-decl attributes instead of corrupting them
+- k8s secret actions use standard padded base64; decode warns on skipped lines
+- Desktop UI: renameable tabs (double-click), centered toolbar with undo/search/redo and a settings gear, button style pass
+- Removed dead code: Rust fuzzy search, tauri-plugin-opener, unused thiserror in core
+
 ## 0.4.6
 
 - Fix updater: keep update object out of Vue ref
