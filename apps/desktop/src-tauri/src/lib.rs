@@ -124,25 +124,6 @@ fn list_actions() -> Vec<ActionInfo> {
 }
 
 #[tauri::command]
-fn search_actions(query: String, limit: Option<usize>) -> Vec<ActionInfo> {
-    let reg = registry();
-    reg.search(&query, limit.unwrap_or(20))
-        .into_iter()
-        .map(|(a, _)| ActionInfo {
-            id: a.id().to_string(),
-            name: a.name().to_string(),
-            description: a.description().to_string(),
-            category: a.category().to_string(),
-            tags: a.tags().iter().map(|s| s.to_string()).collect(),
-            aliases: a.aliases().iter().map(|s| s.to_string()).collect(),
-            bias: a.bias(),
-            kind: kind_str(a.kind()).to_string(),
-            params: a.params(),
-        })
-        .collect()
-}
-
-#[tauri::command]
 fn run_action(
     id: String,
     input: String,
@@ -220,12 +201,10 @@ fn keep_on_screen(window: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             list_actions,
-            search_actions,
             run_action,
             run_script,
             list_snippets,

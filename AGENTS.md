@@ -4,7 +4,7 @@ Guidance for AI agents working in this repo.
 
 ## Layout
 
-- `crates/textbop-core` — Action trait, Registry, fuzzy search. No Tauri/GUI/OS deps.
+- `crates/textbop-core` — Action trait, Registry. No Tauri/GUI/OS deps.
 - `crates/textbop-actions` — built-in transformations. One module per group; each action is a `SimpleAction` closure.
 - `crates/textbop-scripting` — Boop-compatible QuickJS runtime.
 - `crates/textbop-cli` — Clap CLI.
@@ -22,6 +22,6 @@ Guidance for AI agents working in this repo.
 
 ## Conventions
 
-- Rust: edition 2021, `thiserror`-free (plain `ActionError`), no `unwrap` in library code paths.
+- Rust: edition 2021, plain `ActionError` (no `thiserror` except `textbop-scripting`'s `ScriptError`), no `unwrap` in library code paths.
 - TypeScript: strict, no `any` except in the `.vue` shim.
 - Commits: short imperative subject lines.

@@ -7,7 +7,7 @@ apps/desktop/package-lock.json for exact versions):
 - Rust: serde, serde_json, clap, base64, bs58, hex, urlencoding, sha2, sha1,
   md5, sha3, uuid, rand, chrono, serde_yaml, toml, csv, quick-xml, regex,
   ipnet, x509-parser, jsonpath_lib, diff, url, rquickjs, tauri, tauri-build,
-  tauri-plugin-opener, tauri-macros, tauri-codegen, tauri-runtime, tauri-runtime-wry,
+  tauri-plugin-updater, tauri-plugin-process, tauri-macros, tauri-codegen, tauri-runtime, tauri-runtime-wry,
   tao, wry, webkit2gtk, gtk-rs stack, zbus, etc.
 - npm: vue, vite, typescript, @codemirror/*, codemirror, fuse.js, vitest,
   @tauri-apps/api, @tauri-apps/cli, @vitejs/plugin-vue, @vue/tsconfig, eslint.

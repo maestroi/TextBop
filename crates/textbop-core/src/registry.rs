@@ -1,5 +1,4 @@
 use crate::action::{Action, ActionError, ActionOutput, Params};
-use crate::search;
 
 /// Registry of all available actions.
 pub struct Registry {
@@ -29,17 +28,5 @@ impl Registry {
             .get(id)
             .ok_or_else(|| ActionError::new(format!("unknown action: {id}")))?;
         action.run(input, params)
-    }
-
-    /// Fuzzy search over id, name, tags and aliases. Returns (action, score).
-    pub fn search(&self, query: &str, limit: usize) -> Vec<(&dyn Action, f32)> {
-        let mut scored: Vec<(&dyn Action, f32)> = self
-            .actions
-            .iter()
-            .filter_map(|a| search::score(query, a.as_ref()).map(|s| (a.as_ref(), s)))
-            .collect();
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        scored.truncate(limit);
-        scored
     }
 }

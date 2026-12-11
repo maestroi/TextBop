@@ -19,6 +19,19 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo "Downloading $ASSET..."
 curl -fsSL -H "User-Agent: textbop-installer" -L "$ASSET_URL" -o "$TMP/$ASSET"
+
+echo "Verifying checksum..."
+EXPECTED="$(curl -fsSL -H "User-Agent: textbop-installer" "${ASSET_URL}.sha256" | awk '{print $1}')"
+if [ -z "$EXPECTED" ]; then
+  echo "Error: no checksum asset ($ASSET.sha256) in this release." >&2
+  exit 1
+fi
+ACTUAL="$(sha256sum "$TMP/$ASSET" | awk '{print $1}')"
+if [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "Error: checksum mismatch for $ASSET — refusing to install." >&2
+  exit 1
+fi
+
 tar -xzf "$TMP/$ASSET" -C "$TMP"
 
 BIN_DIR="$HOME/.local/bin"

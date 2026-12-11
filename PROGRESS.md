@@ -1,5 +1,23 @@
 # PROGRESS.md
 
+## 2026-12-12
+
+- UI polish: tabs are renameable (double-click → inline edit, persisted with tabs); toolbar rebuilt — search centered with undo/redo flanking it, wordmark dropped (redundant with the window title), gear button for Settings; buttons got a style pass (rounded corners, hover glow, focus rings, gradient accents) in both themes. Typecheck, 30 tests, and build pass.
+
+## 2026-12-11
+
+- Audit fixes (must-fix group):
+  - Snippet palette no longer deletes snippets on Backspace/Delete while typing; delete stays on the explicit × button.
+  - Inserting a snippet with no selection now inserts at the caret instead of replacing the whole document.
+  - "New snippet" uses an inline modal (new `SnippetModal.vue`) instead of `window.prompt`, which Tauri webviews don't support.
+  - Diff preview skipped above 2,000 lines (`canPreviewDiff` in `lib/diff.ts`); the `text-diff` action rejects the same limit instead of building an O(n·m) table. Tests added for both.
+- Audit fixes (should-fix group):
+  - Auto-update kept; docs (README, security, architecture) now state that update checks are the only network calls, and that tabs/snippets persist locally.
+  - `textbop update` and `install.sh` verify SHA-256 checksums before installing; release workflow publishes `.sha256` next to each tarball.
+  - `xml-format` no longer corrupts documents: text and attributes are re-escaped, entity refs are resolved and re-emitted (quick-xml splits them into separate events), comments/CDATA are echoed, XML-decl encoding/standalone preserved.
+  - k8s secret actions use standard padded base64 (Kubernetes-compatible); decode warns about skipped lines instead of silently dropping them.
+  - Deleted dead code: Rust fuzzy-search module/registry method/`search_actions` command/TS helper (palette uses Fuse.js), unused `tauri-plugin-opener` (dep + plugin + capability), unused `thiserror` in textbop-core.
+
 ## 2026-12-03
 
 - Workspace scaffolded (core, actions, scripting, cli, desktop).

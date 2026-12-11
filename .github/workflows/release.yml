@@ -54,6 +54,13 @@ jobs:
           cp target/${{ matrix.target }}/release/textbop dist/textbop
           cp target/${{ matrix.target }}/release/textbop-desktop dist/textbop-desktop
           tar -czf ${{ matrix.artifact }}.tar.gz -C dist textbop textbop-desktop
+          # Checksum published next to the tarball; install.sh and
+          # `textbop update` verify downloads against it.
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            sha256sum ${{ matrix.artifact }}.tar.gz > ${{ matrix.artifact }}.tar.gz.sha256
+          else
+            shasum -a 256 ${{ matrix.artifact }}.tar.gz > ${{ matrix.artifact }}.tar.gz.sha256
+          fi
       - name: Package updater artifacts (Linux)
         if: runner.os == 'Linux'
         shell: bash
@@ -89,6 +96,7 @@ jobs:
           name: ${{ matrix.artifact }}
           path: |
             ${{ matrix.artifact }}.tar.gz
+            ${{ matrix.artifact }}.tar.gz.sha256
             dist/*.deb
             dist/*.AppImage
             dist/*.AppImage.sig
@@ -109,4 +117,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./dist/*.deb ./dist/*.AppImage ./dist/*.AppImage.sig ./dist/latest.json
+          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./*.sha256 ./dist/*.deb ./dist/*.AppImage ./dist/*.AppImage.sig ./dist/latest.json

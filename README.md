@@ -10,7 +10,7 @@ Paste text, pick a transformation, get the result — locally, offline, no telem
 - **Boop-compatible scripting**: run JavaScript scripts with a sandboxed QuickJS runtime (2s timeout, 64 MiB memory budget, no network/fs/shell/env/DOM).
 - **CLI**: `textbop list`, `textbop describe <id>`, `textbop run <id>`, `textbop script <file>` (stdin → stdout).
 - **Desktop app**: Vue 3 + CodeMirror 6 + Tauri 2, fuzzy action palette (Ctrl/Cmd+B), selection transform, themes, settings persistence.
-- **Privacy-first**: everything runs locally; no network calls, no telemetry.
+- **Privacy-first**: everything runs locally; no telemetry. Your text never leaves the machine. The only network activity is checking GitHub for app updates (desktop checks on launch; `textbop update` downloads verified releases).
 
 ## Install
 
@@ -36,7 +36,7 @@ cargo run -p textbop-desktop
 
 ```
 apps/desktop/          Tauri 2 + Vue 3 desktop app
-crates/textbop-core    Action trait, Registry, fuzzy search (no Tauri/GUI deps)
+crates/textbop-core    Action trait, Registry (no Tauri/GUI deps)
 crates/textbop-actions Built-in transformations (closure-backed)
 crates/textbop-scripting  Boop-compatible QuickJS runtime
 crates/textbop-cli     Clap CLI (stdin/stdout)

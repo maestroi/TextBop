@@ -17,7 +17,6 @@ textbop-core = { path = "../../../crates/textbop-core" }
 textbop-actions = { path = "../../../crates/textbop-actions" }
 textbop-scripting = { path = "../../../crates/textbop-scripting" }
 tauri = { version = "2", features = [] }
-tauri-plugin-opener = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }

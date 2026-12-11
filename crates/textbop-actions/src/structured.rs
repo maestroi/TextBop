@@ -6,6 +6,49 @@ fn err<T>(msg: impl Into<String>) -> Result<T, ActionError> {
     Err(ActionError::new(msg))
 }
 
+// diff::lines builds an O(n·m) table; cap input so huge documents can't
+// exhaust memory. Same limit as the desktop diff preview (MAX_DIFF_LINES).
+const MAX_DIFF_LINES: usize = 2_000;
+
+/// Emit the accumulated text node (whitespace-only nodes are dropped).
+fn flush_text(out: &mut String, text: &mut Option<String>, depth: usize) {
+    if let Some(t) = text.take() {
+        let t = t.trim();
+        if !t.is_empty() {
+            out.push_str(&"  ".repeat(depth));
+            out.push_str(t);
+            out.push('\n');
+        }
+    }
+}
+
+/// Write an opening tag (name + escaped attributes) at the given indent.
+/// Shared by `<tag>` and `<tag/>` so attribute escaping stays in one place.
+fn write_tag<'a>(
+    out: &mut String,
+    depth: usize,
+    name: &'a [u8],
+    attrs: impl Iterator<Item = quick_xml::events::attributes::Attribute<'a>>,
+) -> Result<(), ActionError> {
+    out.push_str(&"  ".repeat(depth));
+    out.push('<');
+    out.push_str(std::str::from_utf8(name).unwrap_or(""));
+    for attr in attrs {
+        out.push(' ');
+        out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap_or(""));
+        out.push('=');
+        out.push('"');
+        // Unescape the source value, then re-escape it so quotes and special
+        // characters can never break out of the attribute we emit.
+        let value = attr
+            .normalized_value(quick_xml::XmlVersion::Explicit1_0)
+            .map_err(|e| ActionError::new(format!("invalid XML attribute: {e}")))?;
+        out.push_str(&quick_xml::escape::escape(value));
+        out.push('"');
+    }
+    Ok(())
+}
+
 pub fn actions() -> Vec<Box<dyn Action>> {
     vec![
         Box::new(SimpleAction::new(
@@ -276,62 +319,97 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let mut out = String::new();
                 let mut depth = 0usize;
                 let mut buf = Vec::new();
+                // quick-xml splits a text node at every entity reference, so
+                // accumulate escaped fragments and flush them as one node.
+                let mut text: Option<String> = None;
                 loop {
                     match reader.read_event_into(&mut buf) {
                         Ok(quick_xml::events::Event::Start(e)) => {
-                            out.push_str(&"  ".repeat(depth));
-                            out.push('<');
-                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap_or(""));
-                            for attr in e.attributes().flatten() {
-                                out.push(' ');
-                                out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap_or(""));
-                                out.push('=');
-                                out.push('"');
-                                out.push_str(std::str::from_utf8(&attr.value).unwrap_or(""));
-                                out.push('"');
-                            }
+                            flush_text(&mut out, &mut text, depth);
+                            let name = e.name();
+                            write_tag(&mut out, depth, name.as_ref(), e.attributes().flatten())?;
                             out.push_str(">\n");
                             depth += 1;
                         }
                         Ok(quick_xml::events::Event::Empty(e)) => {
-                            out.push_str(&"  ".repeat(depth));
-                            out.push('<');
-                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap_or(""));
-                            for attr in e.attributes().flatten() {
-                                out.push(' ');
-                                out.push_str(std::str::from_utf8(attr.key.as_ref()).unwrap_or(""));
-                                out.push('=');
-                                out.push('"');
-                                out.push_str(std::str::from_utf8(&attr.value).unwrap_or(""));
-                                out.push('"');
-                            }
+                            flush_text(&mut out, &mut text, depth);
+                            let name = e.name();
+                            write_tag(&mut out, depth, name.as_ref(), e.attributes().flatten())?;
                             out.push_str("/>\n");
                         }
                         Ok(quick_xml::events::Event::End(e)) => {
+                            flush_text(&mut out, &mut text, depth);
                             depth = depth.saturating_sub(1);
                             out.push_str(&"  ".repeat(depth));
-                            out.push('<');
-                            out.push('/');
-                            out.push_str(std::str::from_utf8(e.name().as_ref()).unwrap_or(""));
-                            out.push_str(">\n");
+                            out.push_str(&format!(
+                                "</{}>\n",
+                                std::str::from_utf8(e.name().as_ref()).unwrap_or("")
+                            ));
                         }
                         Ok(quick_xml::events::Event::Text(e)) => {
                             let raw = e
                                 .decode()
                                 .map_err(|e| ActionError::new(format!("invalid XML text: {e}")))?;
-                            let t = quick_xml::escape::unescape(&raw)
+                            let content = quick_xml::escape::unescape(&raw)
                                 .map_err(|e| ActionError::new(format!("invalid XML text: {e}")))?;
-                            if !t.trim().is_empty() {
-                                out.push_str(&"  ".repeat(depth));
-                                out.push_str(&t);
-                                out.push('\n');
+                            // Re-escape: emitting decoded text raw would turn
+                            // `&lt;` into markup and corrupt the document.
+                            text.get_or_insert_with(String::new)
+                                .push_str(&quick_xml::escape::escape(content.as_ref()));
+                        }
+                        Ok(quick_xml::events::Event::GeneralRef(r)) => {
+                            let name = r.decode().map_err(|e| {
+                                ActionError::new(format!("invalid XML reference: {e}"))
+                            })?;
+                            // Bind the formatted entity: unescape may return a
+                            // Cow borrowing from it.
+                            let entity = format!("&{name};");
+                            let ch = quick_xml::escape::unescape(&entity).map_err(|e| {
+                                ActionError::new(format!("invalid XML reference: {e}"))
+                            })?;
+                            text.get_or_insert_with(String::new)
+                                .push_str(&quick_xml::escape::escape(ch.as_ref()));
+                        }
+                        Ok(quick_xml::events::Event::Comment(c)) => {
+                            flush_text(&mut out, &mut text, depth);
+                            out.push_str(&"  ".repeat(depth));
+                            out.push_str(&format!("<!--{}-->\n", String::from_utf8_lossy(&c)));
+                        }
+                        Ok(quick_xml::events::Event::CData(c)) => {
+                            flush_text(&mut out, &mut text, depth);
+                            out.push_str(&"  ".repeat(depth));
+                            out.push_str(&format!("<![CDATA[{}]]>\n", String::from_utf8_lossy(&c)));
+                        }
+                        Ok(quick_xml::events::Event::Decl(d)) => {
+                            flush_text(&mut out, &mut text, depth);
+                            out.push_str("<?xml");
+                            if let Ok(v) = d.version() {
+                                out.push_str(&format!(
+                                    " version=\"{}\"",
+                                    String::from_utf8_lossy(&v)
+                                ));
                             }
+                            if let Some(Ok(enc)) = d.encoding() {
+                                out.push_str(&format!(
+                                    " encoding=\"{}\"",
+                                    String::from_utf8_lossy(&enc)
+                                ));
+                            }
+                            if let Some(Ok(sa)) = d.standalone() {
+                                out.push_str(&format!(
+                                    " standalone=\"{}\"",
+                                    String::from_utf8_lossy(&sa)
+                                ));
+                            }
+                            out.push_str("?>\n");
                         }
-                        Ok(quick_xml::events::Event::Decl(_)) => {
-                            out.push_str("<?xml version=\"1.0\"?>\n");
+                        Ok(quick_xml::events::Event::Eof) => {
+                            flush_text(&mut out, &mut text, depth);
+                            break;
                         }
-                        Ok(quick_xml::events::Event::Eof) => break,
-                        Ok(_) => {}
+                        // DocType/processing instructions are rare here; keep
+                        // any pending text but skip the rest rather than corrupt it.
+                        Ok(_) => flush_text(&mut out, &mut text, depth),
                         Err(e) => return err(format!("invalid XML: {e}")),
                     }
                     buf.clear();
@@ -453,6 +531,10 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                     .get("other")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| ActionError::new("missing required parameter: other"))?;
+                if input.lines().count() > MAX_DIFF_LINES || other.lines().count() > MAX_DIFF_LINES
+                {
+                    return err(format!("too many lines to diff (limit {MAX_DIFF_LINES})"));
+                }
                 let mut out = String::new();
                 for line in diff::lines(other, input) {
                     match line {
@@ -543,6 +625,26 @@ mod tests {
     }
 
     #[test]
+    fn xml_format_reescapes_special_chars() {
+        let src = r#"<root><a t="q&quot;h">x&lt;y &amp; z</a></root>"#;
+        let out = run("xml-format", src, serde_json::json!({})).unwrap();
+        // Output must still be valid XML…
+        assert!(run("xml-validate", &out, serde_json::json!({})).is_ok());
+        // …and formatting is stable (entities re-escaped, not emitted raw).
+        let out2 = run("xml-format", &out, serde_json::json!({})).unwrap();
+        assert_eq!(out, out2);
+        assert!(out.contains("&lt;"));
+        assert!(out.contains("&quot;"));
+    }
+
+    #[test]
+    fn xml_format_keeps_decl_encoding() {
+        let src = r#"<?xml version="1.0" encoding="UTF-8"?><a/>"#;
+        let out = run("xml-format", src, serde_json::json!({})).unwrap();
+        assert!(out.contains(r#"encoding="UTF-8""#));
+    }
+
+    #[test]
     fn regex_extract_replace() {
         let out = run(
             "regex-extract",
@@ -566,5 +668,13 @@ mod tests {
             run("byte-size", "1048576", serde_json::json!({})).unwrap(),
             "1.00 MiB"
         );
+    }
+
+    #[test]
+    fn text_diff_respects_line_cap() {
+        let big = "x\n".repeat(MAX_DIFF_LINES + 1);
+        assert!(run("text-diff", &big, serde_json::json!({"other": "small"})).is_err());
+        let out = run("text-diff", "a\nb", serde_json::json!({"other": "a"})).unwrap();
+        assert!(out.contains("+b"));
     }
 }

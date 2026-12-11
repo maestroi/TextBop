@@ -24,7 +24,6 @@ function onKey(e: KeyboardEvent) {
   if (e.key === "ArrowDown") { e.preventDefault(); active.value = Math.min(active.value + 1, results.value.length - 1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); active.value = Math.max(active.value - 1, 0); }
   else if (e.key === "Enter") { e.preventDefault(); const r = results.value[active.value]; if (r) emit("insert", r); }
-  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); const r = results.value[active.value]; if (r) emit("delete", r.id); }
   else if (e.key === "Escape") { emit("close"); }
 }
 </script>

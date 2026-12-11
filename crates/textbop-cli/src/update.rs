@@ -1,23 +1,40 @@
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
+use sha2::{Digest, Sha256};
 use std::io::Read;
 
 const RELEASE_URL: &str = "https://api.github.com/repos/maestroi/TextBop/releases/latest";
 const ASSET_NAME: &str = "textbop-linux-x86_64.tar.gz";
 
-fn pick_asset(release: &serde_json::Value) -> Result<&str> {
+fn pick_asset_url(release: &serde_json::Value, name: &str) -> Result<String> {
     let assets = release
         .get("assets")
         .and_then(|a| a.as_array())
         .context("release has no assets array")?;
     for a in assets {
-        if a.get("name").and_then(|n| n.as_str()) == Some(ASSET_NAME) {
+        if a.get("name").and_then(|n| n.as_str()) == Some(name) {
             return a
                 .get("browser_download_url")
                 .and_then(|u| u.as_str())
-                .context("asset missing browser_download_url");
+                .context("asset missing browser_download_url")
+                .map(String::from);
         }
     }
-    Err(anyhow::anyhow!("asset {ASSET_NAME} not found in release"))
+    Err(anyhow::anyhow!("asset {name} not found in release"))
+}
+
+/// Verify downloaded bytes against a `sha256sum`-format checksum file.
+/// Defense against corruption/CDN tampering; a fully compromised release
+/// channel could replace both files, so this is not a signature.
+fn verify_checksum(bytes: &[u8], checksum_file: &str) -> Result<()> {
+    let expected = checksum_file
+        .split_whitespace()
+        .next()
+        .context("empty checksum file")?;
+    let actual = format!("{:x}", Sha256::digest(bytes));
+    if !actual.eq_ignore_ascii_case(expected) {
+        bail!("checksum mismatch: expected {expected}, got {actual}");
+    }
+    Ok(())
 }
 
 fn extract_binary(tarball: &[u8]) -> Result<Vec<u8>> {
@@ -59,13 +76,20 @@ pub fn run() -> Result<()> {
         .user_agent("textbop-cli")
         .build()?;
     let release: serde_json::Value = client.get(RELEASE_URL).send()?.error_for_status()?.json()?;
-    let url = pick_asset(&release)?.to_string();
+    let url = pick_asset_url(&release, ASSET_NAME)?;
+    let checksum_url = pick_asset_url(&release, &format!("{ASSET_NAME}.sha256"))?;
     let tag = release
         .get("tag_name")
         .and_then(|t| t.as_str())
         .unwrap_or("unknown");
     println!("downloading {ASSET_NAME} ({tag})");
     let bytes = client.get(&url).send()?.error_for_status()?.bytes()?;
+    let checksum = client
+        .get(&checksum_url)
+        .send()?
+        .error_for_status()?
+        .text()?;
+    verify_checksum(&bytes, &checksum).context("archive verification failed; aborting update")?;
     let binary = extract_binary(&bytes)?;
     replace_executable(&binary)?;
     println!("updated to {tag}");
@@ -85,13 +109,33 @@ mod tests {
                 {"name": "textbop-linux-x86_64.tar.gz", "browser_download_url": "https://x/linux"}
             ]
         });
-        assert_eq!(pick_asset(&release).unwrap(), "https://x/linux");
+        assert_eq!(
+            pick_asset_url(&release, ASSET_NAME).unwrap(),
+            "https://x/linux"
+        );
     }
 
     #[test]
     fn errors_when_asset_missing() {
         let release =
             serde_json::json!({"assets": [{"name": "other.tar.gz", "browser_download_url": "u"}]});
-        assert!(pick_asset(&release).is_err());
+        assert!(pick_asset_url(&release, ASSET_NAME).is_err());
+    }
+
+    #[test]
+    fn verify_checksum_accepts_matching() {
+        let digest = format!("{:x}", Sha256::digest(b"hello"));
+        verify_checksum(b"hello", &format!("{digest}  textbop-linux-x86_64.tar.gz")).unwrap();
+    }
+
+    #[test]
+    fn verify_checksum_rejects_mismatch() {
+        let digest = format!("{:x}", Sha256::digest(b"world"));
+        assert!(verify_checksum(b"hello", &digest).is_err());
+    }
+
+    #[test]
+    fn verify_checksum_rejects_empty_file() {
+        assert!(verify_checksum(b"hello", "").is_err());
     }
 }

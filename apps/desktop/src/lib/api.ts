@@ -41,10 +41,6 @@ export async function listActions(): Promise<ActionInfo[]> {
   return invoke<ActionInfo[]>("list_actions");
 }
 
-export async function searchActions(query: string, limit = 20): Promise<ActionInfo[]> {
-  return invoke<ActionInfo[]>("search_actions", { query, limit });
-}
-
 export async function runAction(id: string, input: string, params: Record<string, unknown> = {}): Promise<ActionResult> {
   return invoke<ActionResult>("run_action", { id, input, params });
 }

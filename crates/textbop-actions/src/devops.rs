@@ -1,4 +1,7 @@
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    Engine,
+};
 use chrono::TimeZone;
 use textbop_core::{Action, ActionError, ActionOutput};
 
@@ -99,10 +102,11 @@ pub fn actions() -> Vec<Box<dyn Action>> {
                 let mut out = String::from("data:\n");
                 for line in input.lines() {
                     if let Some((k, v)) = line.split_once('=') {
+                        // Kubernetes Secret data is standard base64 with padding.
                         out.push_str(&format!(
                             "  {}: {}\n",
                             k.trim(),
-                            URL_SAFE_NO_PAD.encode(v.trim().as_bytes())
+                            STANDARD.encode(v.trim().as_bytes())
                         ));
                     }
                 }
@@ -117,18 +121,33 @@ pub fn actions() -> Vec<Box<dyn Action>> {
             &["kubernetes", "secret", "decode"],
             |input, _| {
                 let mut out = String::new();
+                let mut skipped = 0usize;
                 for line in input.lines() {
                     let line = line.trim();
                     if let Some((k, v)) = line.split_once(':') {
                         let v = v.trim().trim_matches('"').trim_matches('\'');
-                        if let Ok(bytes) = URL_SAFE_NO_PAD.decode(v) {
-                            if let Ok(s) = String::from_utf8(bytes) {
-                                out.push_str(&format!("{}={}\n", k.trim(), s));
-                            }
+                        // Standard base64 (what Kubernetes emits) first, then
+                        // URL-safe/no-pad for older TextBop output.
+                        let decoded = STANDARD
+                            .decode(v)
+                            .or_else(|_| URL_SAFE_NO_PAD.decode(v))
+                            .map_err(|e| ActionError::new(e.to_string()))
+                            .and_then(|bytes| {
+                                String::from_utf8(bytes).map_err(|e| ActionError::new(e.to_string()))
+                            });
+                        match decoded {
+                            Ok(s) => out.push_str(&format!("{}={}\n", k.trim(), s)),
+                            Err(_) => skipped += 1,
                         }
                     }
                 }
-                Ok(ActionOutput::new(out.trim_end().to_string()))
+                let mut result = ActionOutput::new(out.trim_end().to_string());
+                if skipped > 0 {
+                    result = result.with_warning(format!(
+                        "{skipped} line(s) omitted: value is not decodable base64/UTF-8"
+                    ));
+                }
+                Ok(result)
             },
         )),
         Box::new(SimpleAction::new(
@@ -402,5 +421,34 @@ mod tests {
             run("ip-to-int", "0.0.0.1", serde_json::json!({})).unwrap(),
             "1"
         );
+    }
+
+    #[test]
+    fn k8s_secret_encode_decode_roundtrip() {
+        let actions = actions();
+        let find = |id: &str| actions.iter().find(|a| a.id() == id).unwrap();
+        let encoded = find("k8s-secret-encode")
+            .run("password=s3cr", &serde_json::json!({}))
+            .unwrap()
+            .text;
+        // Kubernetes uses padded standard base64.
+        assert!(encoded.contains("password: czNjcg=="));
+        let decoded = find("k8s-secret-decode")
+            .run(&encoded, &serde_json::json!({}))
+            .unwrap();
+        assert!(decoded.text.contains("password=s3cr"));
+    }
+
+    #[test]
+    fn k8s_secret_decode_warns_on_undecodable() {
+        let actions = actions();
+        let a = actions
+            .iter()
+            .find(|a| a.id() == "k8s-secret-decode")
+            .unwrap();
+        let out = a
+            .run("password: not-base64!!", &serde_json::json!({}))
+            .unwrap();
+        assert!(!out.warnings.is_empty());
     }
 }

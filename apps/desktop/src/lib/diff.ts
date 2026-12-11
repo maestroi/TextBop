@@ -3,6 +3,14 @@ export interface DiffLine {
   text: string;
 }
 
+/** Lines above which the O(n·m) LCS diff is skipped (memory blowup). */
+export const MAX_DIFF_LINES = 2_000;
+
+/** True when a line diff is cheap enough to compute. */
+export function canPreviewDiff(a: string, b: string): boolean {
+  return a.split("\n").length <= MAX_DIFF_LINES && b.split("\n").length <= MAX_DIFF_LINES;
+}
+
 /** Simple line-level LCS diff. */
 export function diffLines(a: string, b: string): DiffLine[] {
   const al = a.split("\n");

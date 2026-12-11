@@ -8,12 +8,13 @@ import WorkflowRunner from "./components/WorkflowRunner.vue";
 import HelpModal from "./components/HelpModal.vue";
 import TabSearch, { type TabMatch } from "./components/TabSearch.vue";
 import Snippets from "./components/Snippets.vue";
+import SnippetModal from "./components/SnippetModal.vue";
 import Palette, { type CommandInfo } from "./components/Palette.vue";
 import StatusBar from "./components/StatusBar.vue";
 import { listActions, runAction, listSnippets, addSnippet, deleteSnippet, type ActionInfo, type ActionResult, type Snippet } from "./lib/api";
 import { loadSettings, saveSettings as persistSettings, type Settings } from "./lib/settings";
 import { isStale, type TransformSnapshot } from "./lib/transform";
-import { diffLines, type DiffLine } from "./lib/diff";
+import { canPreviewDiff, diffLines, type DiffLine } from "./lib/diff";
 import { detectFormat } from "./lib/detect";
 import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./lib/tabs";
 import { extractCommand } from "./lib/command";
@@ -62,11 +63,13 @@ const workflowOpen = ref(false);
 const helpOpen = ref(false);
 const searchOpen = ref(false);
 const snippetsOpen = ref(false);
+const snippetModalOpen = ref(false);
 const snippets = ref<Snippet[]>([]);
 const version = ref("");
 const updateBusy = ref(false);
 const pendingUpdateVersion = ref<string | null>(null);
 let pendingUpdate: { version: string; downloadAndInstall: () => Promise<void> } | null = null;
+let pendingSnippetText: string | null = null;
 let toastTimer: number | undefined;
 let tabCounter = Math.max(0, ...tabs.value.map((t) => Number(t.id.replace(/\D/g, "")) || 0));
 
@@ -181,8 +184,11 @@ async function run(id: string, params: Record<string, unknown> = {}) {
     recordRecent(id);
     lastActionId.value = id;
     if (res.text !== snapshot.input && settings.value.diffPreview) {
-      diffPreview.value = { snapshot, result: res, lines: diffLines(snapshot.input, res.text) };
-      return;
+      if (canPreviewDiff(snapshot.input, res.text)) {
+        diffPreview.value = { snapshot, result: res, lines: diffLines(snapshot.input, res.text) };
+        return;
+      }
+      showToast("Diff preview skipped: too many lines", "ok");
     }
     applyResult(snapshot, res);
     status.value = `${id}: done`;
@@ -255,10 +261,19 @@ async function newSnippet() {
   const sel = editorRef.value?.getSelection();
   const text = sel ?? text.value;
   if (!text.trim()) { showToast("Nothing to save", "err"); return; }
-  const name = window.prompt("Snippet name:");
-  if (!name?.trim()) return;
+  // window.prompt is not supported in Tauri webviews; capture the text and
+  // ask for the name in a modal instead.
+  pendingSnippetText = text;
+  snippetModalOpen.value = true;
+}
+
+async function saveSnippet(name: string) {
+  const text = pendingSnippetText;
+  pendingSnippetText = null;
+  snippetModalOpen.value = false;
+  if (!text) return;
   try {
-    await addSnippet(name.trim(), text);
+    await addSnippet(name, text);
     showToast("Snippet saved", "ok");
   } catch (e) { showToast(String(e), "err"); }
 }
@@ -266,9 +281,9 @@ async function newSnippet() {
 function insertSnippet(s: Snippet) {
   const ed = editorRef.value;
   if (!ed) return;
-  const range = ed.getSelectionRange();
-  if (range) ed.applyRange(range.from, range.to, s.text);
-  else ed.applyRange(0, ed.getDoc().length, s.text);
+  // replaceSelection inserts at the caret when nothing is selected;
+  // replacing the whole document here would destroy the user's text.
+  ed.replaceSelection(s.text);
   snippetsOpen.value = false;
   status.value = `Snippet "${s.name}" inserted`;
   statusKind.value = "ok";
@@ -323,6 +338,26 @@ function addTab() {
   const id = `t${tabCounter}`;
   tabs.value.push({ id, title: `Tab ${tabCounter}`, text: "", revision: 0 });
   activeTabId.value = id;
+}
+
+const editingTabId = ref<string | null>(null);
+const editingTitle = ref("");
+const renameInput = ref<HTMLInputElement | null>(null);
+
+function startRename(t: Tab) {
+  editingTabId.value = t.id;
+  editingTitle.value = t.title;
+  nextTick(() => renameInput.value?.select());
+}
+
+function commitRename() {
+  const id = editingTabId.value;
+  editingTabId.value = null;
+  if (!id) return;
+  const tab = tabs.value.find((t) => t.id === id);
+  const title = editingTitle.value.trim();
+  // Empty name keeps the old title; tabs persist via the deep watch on tabs.
+  if (tab && title) tab.title = title;
 }
 
 function closeTab(id: string) {
@@ -484,17 +519,23 @@ onBeforeUnmount(() => {
 <template>
   <div class="app">
     <div class="toolbar">
-      <strong>TextBop</strong>
-      <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
-      <button class="icon-btn" :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="doUndo">↶</button>
-      <button class="icon-btn" :disabled="!canRedo" title="Redo (Ctrl+Shift+Z)" @click="doRedo">↷</button>
-      <span class="spacer" />
-      <span v-if="busy" class="busy">Running…</span>
-      <span style="color: var(--muted); font-size: 12px">{{ actions.length }} actions</span>
+      <span />
+      <div class="toolbar-center">
+        <button class="icon-btn" :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="doUndo">↶</button>
+        <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
+        <button class="icon-btn" :disabled="!canRedo" title="Redo (Ctrl+Shift+Z)" @click="doRedo">↷</button>
+      </div>
+      <div class="toolbar-right">
+        <span v-if="busy" class="busy">Running…</span>
+        <span class="count">{{ actions.length }} actions</span>
+        <button class="icon-btn" title="Settings (Ctrl+,)" @click="settingsOpen = !settingsOpen">&#x2699;&#xFE0E;</button>
+      </div>
     </div>
     <div class="tabs">
       <div v-for="t in tabs" :key="t.id" class="tab" :class="{ active: t.id === activeTabId }" @click="switchTab(t.id)">
-        <span class="tab-title">{{ t.title }}</span>
+        <input v-if="editingTabId === t.id" ref="renameInput" class="tab-rename" v-model="editingTitle"
+               @keydown.enter.stop="commitRename" @keydown.esc.stop="editingTabId = null" @blur="commitRename" />
+        <span v-else class="tab-title" title="Double-click to rename" @dblclick.stop="startRename(t)">{{ t.title }}</span>
         <button v-if="tabs.length > 1" class="tab-close" @click.stop="closeTab(t.id)">×</button>
       </div>
       <button class="tab-add" @click="addTab">+</button>
@@ -507,6 +548,7 @@ onBeforeUnmount(() => {
     <StatusBar :chars="chars" :lines="lines" :selection="selection?.length ?? 0" :format="format"
                :status="status" :status-kind="statusKind" />
     <Snippets :open="snippetsOpen" :snippets="snippets" @close="snippetsOpen = false" @insert="insertSnippet" @delete="removeSnippet" />
+    <SnippetModal :open="snippetModalOpen" @close="snippetModalOpen = false" @save="saveSnippet" />
     <TabSearch :open="searchOpen" :tabs="tabs" @close="searchOpen = false" @select="onTabMatch" />
     <HelpModal :open="helpOpen" :actions="actions" @close="helpOpen = false" />
     <WorkflowRunner :open="workflowOpen" :doc="text" :selection="editorRef?.getSelectionRange() ?? null"

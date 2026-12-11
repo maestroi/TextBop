@@ -21,6 +21,25 @@
 - [x] Desktop: undo/redo wiring
 - [x] Script runner UI
 
+## UI polish (2026-12-12)
+
+- [x] Tabs can be renamed: double-click a tab title, Enter saves, Esc cancels
+- [x] Toolbar: undo/search/redo centered; wordmark removed (window title already shows the name); gear button opens Settings
+- [x] Buttons styled better: rounded, hover glow/lift, focus-visible rings, gradient primary + search buttons, pill undo/redo buttons
+
+## Bug fixes (2026-12-11)
+
+- [x] Snippet palette: Backspace/Delete no longer deletes the highlighted snippet
+- [x] Snippet insert: caret insert instead of whole-document replace when nothing is selected
+- [x] Snippet naming: inline modal replaces unsupported `window.prompt`
+- [x] Diff preview: line cap (2,000) prevents O(n·m) freeze on large documents (app + `text-diff` action)
+- [x] xml-format: re-escapes text/attribute values, keeps entity references, comments, CDATA and XML-decl attributes (was corrupting/dropping them)
+- [x] k8s-secret actions: standard padded base64 (what Kubernetes uses), decode warns on skipped lines instead of dropping silently
+- [x] CLI updater + install.sh verify SHA-256 checksums of downloaded archives; release workflow publishes `.sha256` assets
+- [x] Removed dead Rust fuzzy-search path (palette uses Fuse.js client-side) and unused `tauri-plugin-opener`
+- [x] Removed unused `thiserror` dependency from textbop-core
+- [x] Docs now state the truth about network activity (update checks) and local persistence (tabs/snippets)
+
 ## Phase 1 (2026-12-04)
 
 - [x] Script runtime: value bindings, validated ranges, caret insert, output cap
