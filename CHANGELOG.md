@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8
+
+- (test release for updater verification)
+
 ## 0.4.7
 
 - Snippet safety: palette no longer deletes snippets on Backspace/Delete; insert goes at the caret; naming uses an inline modal
