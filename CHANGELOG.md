@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10
+
+- Restore closed tabs: the last closed tab persists and can be brought back from the tab bar
+- Update prompt shows the release notes and a note that updates are verified before installing
+- Dependency cleanup: npm audit clean via scoped overrides (glob/minimatch in the test-tooling chain)
+
 ## 0.4.9
 
 - macOS update channel: signed darwin updater bundle published; latest.json now carries both platforms
