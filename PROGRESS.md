@@ -3,6 +3,7 @@
 ## 2026-12-12
 
 - UI polish: tabs are renameable (double-click → inline edit, persisted with tabs); toolbar rebuilt — search centered with undo/redo flanking it, wordmark dropped (redundant with the window title), gear button for Settings; buttons got a style pass (rounded corners, hover glow, focus rings, gradient accents) in both themes. Typecheck, 30 tests, and build pass.
+- Update pipeline proven: cut v0.4.8 as a test release; the installed 0.4.7 app offered and installed it (signature-verified AppImage swap), and `textbop update` pulled the checksum-verified tarball. Fixed along the way: stale Cargo.lock carried serde_json 1.0.154 with three open advisories → bumped to 1.0.157, Audit workflow green.
 
 ## 2026-12-11
 

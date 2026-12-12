@@ -26,6 +26,8 @@
 - [x] Tabs can be renamed: double-click a tab title, Enter saves, Esc cancels
 - [x] Toolbar: undo/search/redo centered; wordmark removed (window title already shows the name); gear button opens Settings
 - [x] Buttons styled better: rounded, hover glow/lift, focus-visible rings, gradient primary + search buttons, pill undo/redo buttons
+- [x] Update flow verified end-to-end: v0.4.8 test release; desktop auto-update (signature-verified AppImage swap) and `textbop update` (SHA-256 verified tarball) both work on the user's machine
+- [x] serde_json bumped to 1.0.157 (three RustSec advisories); Audit workflow green again
 
 ## Bug fixes (2026-12-11)
 
