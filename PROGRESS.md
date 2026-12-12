@@ -1,5 +1,11 @@
 # PROGRESS.md
 
+## 2026-12-12 (fourth batch)
+
+- Update prompt now shows release notes: the release workflow fetches GitHub's generated notes after creating the release and folds them into latest.json (`notes`), re-uploading the asset; the desktop modal renders them through the existing `renderMarkdown` (marked + DOMPurify) and adds a line explaining updates are downloaded from GitHub and verified. Covered by a new component test.
+- Dependabot cleared: `npm audit` went from 5 moderate to 0 via scoped overrides — glob ^14.0.6 under js-beautify and minimatch ^11.0.8 under editorconfig (both only in the @vue/test-utils dev chain; the app binary never ships them). eslint's own minimatch@3 stays put since it's outside the advisory range.
+- Note: the `lint` script in apps/desktop has never worked (no eslint.config.js exists); CI doesn't run it, so it was left alone.
+
 ## 2026-12-12 (third batch)
 
 - Restore-closed-tab: tabs are the user's temp storage, and closing one used to be permanent. The last closed tab is now persisted (survives restarts) and restorable from a "↩ title" button in the tab bar; single-slot by design, and "clear saved tabs" wipes it too. Covered by 3 tabs.ts tests + 1 shell component test.

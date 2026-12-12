@@ -140,6 +140,10 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .update-modal { width: min(420px, 92vw); }
 .update-body { padding: 16px; }
 .update-body p { margin: 0 0 12px; }
+.update-notes { margin: 0 0 12px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; max-height: 180px; overflow: auto; font-size: 12px; }
+.update-notes p { margin: 4px 0; }
+.update-notes ul { margin: 4px 0; padding-left: 18px; }
+.update-hint { margin: 0 0 12px; color: var(--muted); font-size: 11px; }
 .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); font-weight: 600; }
 .toolbar-center { display: flex; gap: 8px; align-items: center; }
 .count { color: var(--muted); font-size: 12px; }

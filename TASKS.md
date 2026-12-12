@@ -23,6 +23,8 @@
 
 ## Update channel, tests, rename key (2026-12-12)
 
+- [x] Release notes in the update prompt: workflow folds GitHub's generated notes into latest.json; modal renders them with the existing markdown sanitizer + a verification hint line
+- [x] Dependabot: scoped npm overrides (glob/minimatch under the @vue/test-utils chain) → `npm audit` 0 vulnerabilities; eslint's minimatch untouched
 - [x] Restore-closed-tab: last closed tab persists in localStorage; "↩ title" button in the tab bar brings it back (also cleared by "clear saved tabs")
 - [x] macOS update channel: release workflow builds/signs the darwin updater bundle, publishes both platforms into latest.json; `textbop update` picks the tarball for the current OS/arch
 - [x] Shell component tests (tab rename incl. persistence, Escape cancel, F2, gear, palette) via @vue/test-utils + jsdom

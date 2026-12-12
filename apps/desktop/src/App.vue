@@ -16,6 +16,7 @@ import { loadSettings, saveSettings as persistSettings, type Settings } from "./
 import { isStale, type TransformSnapshot } from "./lib/transform";
 import { canPreviewDiff, diffLines, type DiffLine } from "./lib/diff";
 import { detectFormat } from "./lib/detect";
+import { renderMarkdown } from "./lib/markdown";
 import { loadTabs, loadActiveTabId, saveTabs, clearTabs, loadLastClosedTab, saveLastClosedTab } from "./lib/tabs";
 import { extractCommand } from "./lib/command";
 import { check } from "@tauri-apps/plugin-updater";
@@ -69,6 +70,7 @@ const snippets = ref<Snippet[]>([]);
 const version = ref("");
 const updateBusy = ref(false);
 const pendingUpdateVersion = ref<string | null>(null);
+const pendingUpdateNotes = ref<string | null>(null);
 let pendingUpdate: { version: string; downloadAndInstall: () => Promise<void> } | null = null;
 let pendingSnippetText: string | null = null;
 let toastTimer: number | undefined;
@@ -450,6 +452,7 @@ async function checkForUpdates() {
     if (!update) { showToast("You are up to date."); return; }
     pendingUpdate = update;
     pendingUpdateVersion.value = update.version;
+    pendingUpdateNotes.value = update.notes ?? null;
     showToast(`Update ${update.version} available`);
   } catch (e) {
     showToast(`Update check failed: ${e}`, "err");
@@ -471,6 +474,7 @@ async function installUpdate() {
     showToast(`Update failed: ${e}`, "err");
     pendingUpdate = null;
     pendingUpdateVersion.value = null;
+    pendingUpdateNotes.value = null;
   } finally {
     updateBusy.value = false;
   }
@@ -479,6 +483,7 @@ async function installUpdate() {
 function dismissUpdate() {
   pendingUpdate = null;
   pendingUpdateVersion.value = null;
+  pendingUpdateNotes.value = null;
   showToast("Update available — skipped");
 }
 
@@ -622,6 +627,8 @@ onBeforeUnmount(() => {
         </div>
         <div class="update-body">
           <p>TextBop {{ pendingUpdateVersion }} is available. Update now?</p>
+          <div v-if="pendingUpdateNotes" class="update-notes" v-html="renderMarkdown(pendingUpdateNotes)"></div>
+          <p class="update-hint">Updates are downloaded from GitHub and verified before installing.</p>
           <div class="script-actions">
             <button @click="dismissUpdate">Later</button>
             <button class="btn-primary" @click="installUpdate" :disabled="updateBusy">Update now</button>

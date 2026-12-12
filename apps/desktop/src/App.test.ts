@@ -2,6 +2,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
+import { check } from "@tauri-apps/plugin-updater";
 
 // App.vue talks to Tauri and the Rust backend; stub both so the shell
 // component can mount in a plain jsdom environment.
@@ -64,6 +65,20 @@ describe("App shell", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "F2" }));
     await nextTick();
     expect(w.find("input.tab-rename").exists()).toBe(true);
+  });
+
+  it("shows release notes in the update prompt", async () => {
+    vi.mocked(check).mockResolvedValueOnce({
+      version: "9.9.9",
+      notes: "* First thing\n* Second thing",
+      date: "2026-12-12",
+      downloadAndInstall: vi.fn(async () => {}),
+    } as unknown as NonNullable<Awaited<ReturnType<typeof check>>>);
+    const w = mount(App);
+    // onMounted awaits listActions() before kicking off the update check.
+    await vi.waitFor(() => expect(w.find(".update-modal").exists()).toBe(true));
+    expect(w.find(".update-notes").text()).toContain("First thing");
+    expect(w.find(".update-notes").text()).toContain("Second thing");
   });
 
   it("restores a closed tab from the tab bar", async () => {
