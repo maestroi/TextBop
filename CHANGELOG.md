@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.9
+
+- macOS update channel: signed darwin updater bundle published; latest.json now carries both platforms
+- `textbop update` picks the release asset for the current OS/arch instead of Linux-only
+- F2 renames the active tab; renaming now selects the old name
+- App shell component tests added (rename, F2, gear, palette)
+
 ## 0.4.8
 
 - (test release for updater verification)
