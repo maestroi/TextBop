@@ -23,6 +23,7 @@
 
 ## Update channel, tests, rename key (2026-12-12)
 
+- [x] Restore-closed-tab: last closed tab persists in localStorage; "↩ title" button in the tab bar brings it back (also cleared by "clear saved tabs")
 - [x] macOS update channel: release workflow builds/signs the darwin updater bundle, publishes both platforms into latest.json; `textbop update` picks the tarball for the current OS/arch
 - [x] Shell component tests (tab rename incl. persistence, Escape cancel, F2, gear, palette) via @vue/test-utils + jsdom
 - [x] F2 renames the active tab; fixed rename-input ref (v-for refs are arrays) so select-all actually works in the browser

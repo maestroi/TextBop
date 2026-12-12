@@ -16,7 +16,7 @@ import { loadSettings, saveSettings as persistSettings, type Settings } from "./
 import { isStale, type TransformSnapshot } from "./lib/transform";
 import { canPreviewDiff, diffLines, type DiffLine } from "./lib/diff";
 import { detectFormat } from "./lib/detect";
-import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./lib/tabs";
+import { loadTabs, loadActiveTabId, saveTabs, clearTabs, loadLastClosedTab, saveLastClosedTab } from "./lib/tabs";
 import { extractCommand } from "./lib/command";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
@@ -28,6 +28,7 @@ const savedTabs = loadTabs();
 const tabs = ref<Tab[]>(savedTabs ?? [{ id: "t1", title: "Scratch", text: "", revision: 0 }]);
 const savedActive = loadActiveTabId();
 const activeTabId = ref(savedTabs?.some((t) => t.id === savedActive) ? savedActive! : tabs.value[0].id);
+const lastClosed = ref<Tab | null>(loadLastClosedTab());
 const actions = ref<ActionInfo[]>([]);
 const commands: CommandInfo[] = [
   { id: "cmd:copy", name: "Copy", description: "Copy selection (or document) to clipboard", category: "Commands" },
@@ -327,6 +328,7 @@ function clearSavedTabs() {
   clearTabs();
   tabs.value = [{ id: "t1", title: "Scratch", text: "", revision: 0 }];
   activeTabId.value = "t1";
+  lastClosed.value = null;
   tabCounter = 1;
   staleResult.value = null;
   diffPreview.value = null;
@@ -364,12 +366,23 @@ function commitRename() {
 function closeTab(id: string) {
   if (tabs.value.length <= 1) return;
   const idx = tabs.value.findIndex((t) => t.id === id);
-  tabs.value.splice(idx, 1);
+  const [closed] = tabs.value.splice(idx, 1);
+  lastClosed.value = closed;
+  saveLastClosedTab(closed);
   if (activeTabId.value === id) {
     activeTabId.value = tabs.value[Math.max(0, idx - 1)].id;
   }
   staleResult.value = null;
   diffPreview.value = null;
+}
+
+function restoreClosedTab() {
+  const t = lastClosed.value;
+  if (!t) return;
+  tabs.value.push({ ...t });
+  activeTabId.value = t.id;
+  lastClosed.value = null;
+  saveLastClosedTab(null);
 }
 
 function switchTab(id: string) {
@@ -541,6 +554,7 @@ onBeforeUnmount(() => {
         <button v-if="tabs.length > 1" class="tab-close" @click.stop="closeTab(t.id)">×</button>
       </div>
       <button class="tab-add" @click="addTab">+</button>
+      <button v-if="lastClosed" class="tab-restore" :title="`Restore '${lastClosed.title}'`" @click="restoreClosedTab">&#x21A9; {{ lastClosed.title }}</button>
     </div>
     <div class="split">
       <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"

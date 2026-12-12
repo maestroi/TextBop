@@ -66,6 +66,21 @@ describe("App shell", () => {
     expect(w.find("input.tab-rename").exists()).toBe(true);
   });
 
+  it("restores a closed tab from the tab bar", async () => {
+    const w = mount(App);
+    await w.find(".tab-add").trigger("click");
+    expect(w.findAll(".tab")).toHaveLength(2);
+    await w.findAll(".tab-close")[1].trigger("click");
+    expect(w.findAll(".tab")).toHaveLength(1);
+    const restore = w.find(".tab-restore");
+    expect(restore.exists()).toBe(true);
+    expect(restore.text()).toContain("Tab 2");
+    await restore.trigger("click");
+    expect(w.findAll(".tab")).toHaveLength(2);
+    expect(w.find(".tab.active .tab-title").text()).toBe("Tab 2");
+    expect(w.find(".tab-restore").exists()).toBe(false);
+  });
+
   it("gear opens settings, search button opens the palette", async () => {
     const w = mount(App);
     await w.find('button[title^="Settings"]').trigger("click");

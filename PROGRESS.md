@@ -1,5 +1,10 @@
 # PROGRESS.md
 
+## 2026-12-12 (third batch)
+
+- Restore-closed-tab: tabs are the user's temp storage, and closing one used to be permanent. The last closed tab is now persisted (survives restarts) and restorable from a "↩ title" button in the tab bar; single-slot by design, and "clear saved tabs" wipes it too. Covered by 3 tabs.ts tests + 1 shell component test.
+- Release fix: v0.4.9's first build failed because `bundle.targets` in tauri.conf.json is Linux-only, so the macOS bundler produced nothing; the workflow now passes `--bundles app` on macOS.
+
 ## 2026-12-12 (second batch)
 
 - macOS update channel closed: the release workflow now runs the Tauri bundler on macOS too, publishes the signed `.app.tar.gz` + `.sig`, and merges per-platform fragments into `latest.json` in the release job; `textbop update` selects the asset for the current OS/arch instead of hardcoding Linux.

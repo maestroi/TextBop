@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { loadTabs, loadActiveTabId, saveTabs, clearTabs } from "./tabs";
+import { loadTabs, loadActiveTabId, saveTabs, clearTabs, loadLastClosedTab, saveLastClosedTab } from "./tabs";
 
 const store = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -30,5 +30,21 @@ describe("tabs", () => {
     clearTabs();
     expect(loadTabs()).toBeNull();
     expect(loadActiveTabId()).toBeNull();
+  });
+  it("round-trips the last closed tab", () => {
+    const t = { id: "t2", title: "B", text: "x", revision: 1 };
+    saveLastClosedTab(t);
+    expect(loadLastClosedTab()).toEqual(t);
+    saveLastClosedTab(null);
+    expect(loadLastClosedTab()).toBeNull();
+  });
+  it("drops a malformed last closed tab", () => {
+    store.set("textbop.lastClosedTab", JSON.stringify({ bad: true }));
+    expect(loadLastClosedTab()).toBeNull();
+  });
+  it("clearTabs removes the last closed tab too", () => {
+    saveLastClosedTab({ id: "t2", title: "B", text: "", revision: 0 });
+    clearTabs();
+    expect(loadLastClosedTab()).toBeNull();
   });
 });

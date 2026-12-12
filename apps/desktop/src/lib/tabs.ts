@@ -2,6 +2,7 @@ export interface SavedTab { id: string; title: string; text: string; revision: n
 
 const KEY = "textbop.tabs";
 const ACTIVE_KEY = "textbop.activeTab";
+const LAST_CLOSED_KEY = "textbop.lastClosedTab";
 
 export function loadTabs(): SavedTab[] | null {
   try {
@@ -23,7 +24,25 @@ export function saveTabs(tabs: SavedTab[], activeId: string): void {
   localStorage.setItem(ACTIVE_KEY, activeId);
 }
 
+export function loadLastClosedTab(): SavedTab | null {
+  try {
+    const raw = localStorage.getItem(LAST_CLOSED_KEY);
+    if (!raw) return null;
+    const t = JSON.parse(raw);
+    if (t && typeof t.id === "string" && typeof t.title === "string" && typeof t.text === "string" && typeof t.revision === "number") {
+      return t;
+    }
+    return null;
+  } catch { return null; }
+}
+
+export function saveLastClosedTab(tab: SavedTab | null): void {
+  if (tab) localStorage.setItem(LAST_CLOSED_KEY, JSON.stringify(tab));
+  else localStorage.removeItem(LAST_CLOSED_KEY);
+}
+
 export function clearTabs(): void {
   localStorage.removeItem(KEY);
   localStorage.removeItem(ACTIVE_KEY);
+  localStorage.removeItem(LAST_CLOSED_KEY);
 }

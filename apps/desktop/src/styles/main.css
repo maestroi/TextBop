@@ -87,6 +87,8 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .tab-close:hover { color: var(--text); }
 .tab-add { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; padding: 4px 10px; margin: 4px 0; }
 .tab-add:hover { color: var(--text); }
+.tab-restore { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; padding: 4px 10px; margin: 4px 0 4px 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tab-restore:hover { color: var(--text); border-color: var(--accent); }
 .tab-rename { width: 110px; font-size: 12px; padding: 2px 6px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; }
 .fmt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
 .fav { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
