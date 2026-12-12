@@ -41,8 +41,7 @@ jobs:
         run: cargo build --release -p textbop-cli --target ${{ matrix.target }}
       - name: Build desktop
         run: cargo build --release -p textbop-desktop --target ${{ matrix.target }}
-      - name: Build updater bundles (Linux)
-        if: runner.os == 'Linux'
+      - name: Build updater bundles
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -72,19 +71,31 @@ jobs:
           cp $BUNDLE/appimage/*.AppImage.sig dist/
           TARBALL=$(basename $BUNDLE/appimage/*.AppImage)
           SIG=$(cat $BUNDLE/appimage/*.AppImage.sig)
-          VERSION=$(node -p "require('./apps/desktop/package.json').version")
-          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%S'Z')
           URL="https://github.com/maestroi/TextBop/releases/download/${{ github.ref_name }}/${TARBALL}"
-          cat > dist/latest.json <<JSON
+          cat > dist/platform-linux.json <<JSON
           {
-            "version": "${VERSION}",
-            "notes": "${{ github.ref_name }}",
-            "pub_date": "${PUB_DATE}",
-            "platforms": {
-              "linux-x86_64": {
-                "signature": "${SIG}",
-                "url": "${URL}"
-              }
+            "linux-x86_64": {
+              "signature": "${SIG}",
+              "url": "${URL}"
+            }
+          }
+          JSON
+      - name: Package updater artifacts (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE=target/release/bundle/macos
+          cp $BUNDLE/*.app.tar.gz dist/
+          cp $BUNDLE/*.app.tar.gz.sig dist/
+          TARBALL=$(basename $BUNDLE/*.app.tar.gz)
+          SIG=$(cat $BUNDLE/*.app.tar.gz.sig)
+          URL="https://github.com/maestroi/TextBop/releases/download/${{ github.ref_name }}/${TARBALL}"
+          cat > dist/platform-darwin.json <<JSON
+          {
+            "darwin-aarch64": {
+              "signature": "${SIG}",
+              "url": "${URL}"
             }
           }
           JSON
@@ -100,7 +111,9 @@ jobs:
             dist/*.deb
             dist/*.AppImage
             dist/*.AppImage.sig
-            dist/latest.json
+            dist/*.app.tar.gz
+            dist/*.app.tar.gz.sig
+            dist/platform-*.json
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -112,9 +125,18 @@ jobs:
         with:
           pattern: textbop-*
           merge-multiple: true
+      - name: Assemble updater manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./apps/desktop/package.json').version")
+          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%S'Z')
+          jq -s --arg v "$VERSION" --arg n "${{ github.ref_name }}" --arg d "$PUB_DATE" \
+            '{version: $v, notes: $n, pub_date: $d, platforms: add}' \
+            dist/platform-*.json > dist/latest.json
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./*.sha256 ./dist/*.deb ./dist/*.AppImage ./dist/*.AppImage.sig ./dist/latest.json
+          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --generate-notes ./*.tar.gz ./*.sha256 ./dist/*.deb ./dist/*.AppImage ./dist/*.AppImage.sig ./dist/*.app.tar.gz ./dist/*.app.tar.gz.sig ./dist/latest.json

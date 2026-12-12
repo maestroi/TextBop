@@ -1,5 +1,11 @@
 # PROGRESS.md
 
+## 2026-12-12 (second batch)
+
+- macOS update channel closed: the release workflow now runs the Tauri bundler on macOS too, publishes the signed `.app.tar.gz` + `.sig`, and merges per-platform fragments into `latest.json` in the release job; `textbop update` selects the asset for the current OS/arch instead of hardcoding Linux.
+- App shell now has component tests (rename flow + persistence, Escape, F2, gear, palette); they immediately caught a real bug: the rename input ref was an array (v-for refs), so select-all-on-rename never ran in production. Fixed.
+- F2 added as the keyboard path to rename tabs; README and help modal document renaming.
+
 ## 2026-12-12
 
 - UI polish: tabs are renameable (double-click → inline edit, persisted with tabs); toolbar rebuilt — search centered with undo/redo flanking it, wordmark dropped (redundant with the window title), gear button for Settings; buttons got a style pass (rounded corners, hover glow, focus rings, gradient accents) in both themes. Typecheck, 30 tests, and build pass.

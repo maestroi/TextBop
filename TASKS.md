@@ -21,6 +21,13 @@
 - [x] Desktop: undo/redo wiring
 - [x] Script runner UI
 
+## Update channel, tests, rename key (2026-12-12)
+
+- [x] macOS update channel: release workflow builds/signs the darwin updater bundle, publishes both platforms into latest.json; `textbop update` picks the tarball for the current OS/arch
+- [x] Shell component tests (tab rename incl. persistence, Escape cancel, F2, gear, palette) via @vue/test-utils + jsdom
+- [x] F2 renames the active tab; fixed rename-input ref (v-for refs are arrays) so select-all actually works in the browser
+- [x] README + help modal mention tab renaming
+
 ## UI polish (2026-12-12)
 
 - [x] Tabs can be renamed: double-click a tab title, Enter saves, Esc cancels

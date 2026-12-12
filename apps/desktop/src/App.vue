@@ -342,12 +342,13 @@ function addTab() {
 
 const editingTabId = ref<string | null>(null);
 const editingTitle = ref("");
-const renameInput = ref<HTMLInputElement | null>(null);
+// Refs inside v-for are arrays even when a single element matches.
+const renameInput = ref<HTMLInputElement[]>([]);
 
 function startRename(t: Tab) {
   editingTabId.value = t.id;
   editingTitle.value = t.title;
-  nextTick(() => renameInput.value?.select());
+  nextTick(() => renameInput.value[0]?.select());
 }
 
 function commitRename() {
@@ -397,6 +398,7 @@ function onKeydown(e: KeyboardEvent) {
     if (tabs.value[idx]) { e.preventDefault(); switchTab(tabs.value[idx].id); }
   }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") { e.preventDefault(); closeTab(activeTabId.value); }
+  else if (e.key === "F2" && !isEditorFocused()) { e.preventDefault(); startRename(activeTab.value); }
   else if (e.key === "Escape") { paletteOpen.value = false; settingsOpen.value = false; }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.shiftKey)) {
     if (!isEditorFocused()) { e.preventDefault(); doUndo(); }

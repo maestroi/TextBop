@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+
+// App.vue talks to Tauri and the Rust backend; stub both so the shell
+// component can mount in a plain jsdom environment.
+vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn(async () => "0.0.0") }));
+vi.mock("./lib/api", () => ({
+  listActions: vi.fn(async () => []),
+  runAction: vi.fn(),
+  listSnippets: vi.fn(async () => []),
+  addSnippet: vi.fn(),
+  deleteSnippet: vi.fn(),
+}));
+vi.mock("./components/Editor.vue", () => ({
+  default: {
+    name: "Editor",
+    template: '<div class="editor-stub" />',
+    // App.vue's template reads these off the editor ref while rendering.
+    methods: {
+      getDoc: () => ({ length: 0, slice: () => "" }),
+      getSelectionRange: () => null,
+      getCaret: () => 0,
+      getSelection: () => null,
+      canUndo: () => false,
+      canRedo: () => false,
+    },
+  },
+}));
+
+import App from "./App.vue";
+
+beforeEach(() => localStorage.clear());
+
+describe("App shell", () => {
+  it("renames a tab via double-click and Enter, persisted to localStorage", async () => {
+    const w = mount(App);
+    await w.find(".tab-title").trigger("dblclick");
+    const input = w.find("input.tab-rename");
+    expect(input.exists()).toBe(true);
+    await input.setValue("Renamed");
+    await input.trigger("keydown", { key: "Enter" });
+    expect(w.find(".tab-title").text()).toBe("Renamed");
+    await nextTick();
+    expect(localStorage.getItem("textbop.tabs")).toContain("Renamed");
+  });
+
+  it("cancels rename with Escape and keeps the old title", async () => {
+    const w = mount(App);
+    await w.find(".tab-title").trigger("dblclick");
+    await w.find("input.tab-rename").setValue("Nope");
+    await w.find("input.tab-rename").trigger("keydown", { key: "Escape" });
+    expect(w.find("input.tab-rename").exists()).toBe(false);
+    expect(w.find(".tab-title").text()).toBe("Scratch");
+  });
+
+  it("F2 starts renaming the active tab", async () => {
+    const w = mount(App);
+    // onMounted wires the window keydown listener after an await; flush it.
+    await nextTick();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "F2" }));
+    await nextTick();
+    expect(w.find("input.tab-rename").exists()).toBe(true);
+  });
+
+  it("gear opens settings, search button opens the palette", async () => {
+    const w = mount(App);
+    await w.find('button[title^="Settings"]').trigger("click");
+    expect(w.find(".settings-panel").exists()).toBe(true);
+    await w.find(".settings-panel .btn-close").trigger("click");
+    expect(w.find(".settings-panel").exists()).toBe(false);
+    await w.find(".search-btn").trigger("click");
+    expect(w.find(".palette-overlay").exists()).toBe(true);
+  });
+});

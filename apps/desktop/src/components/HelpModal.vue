@@ -40,6 +40,7 @@ const exampleWorkflows = [
           <h4>Features</h4>
           <ul>
             <li>Scratchpad tabs with per-tab revision tracking</li>
+            <li>Rename tabs (double-click or F2)</li>
             <li>Search actions (Ctrl+B) with favorites &amp; recents</li>
             <li>Diff preview before applying transforms</li>
             <li>Script runner (Boop-compatible QuickJS)</li>

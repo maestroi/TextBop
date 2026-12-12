@@ -3,7 +3,15 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 
 const RELEASE_URL: &str = "https://api.github.com/repos/maestroi/TextBop/releases/latest";
-const ASSET_NAME: &str = "textbop-linux-x86_64.tar.gz";
+
+/// Release tarball name for the current platform.
+fn asset_for(os: &str, arch: &str) -> Result<String> {
+    match (os, arch) {
+        ("linux", "x86_64") => Ok("textbop-linux-x86_64.tar.gz".to_string()),
+        ("macos", "aarch64") => Ok("textbop-macos-aarch64.tar.gz".to_string()),
+        _ => bail!("no release asset for {os}-{arch}"),
+    }
+}
 
 fn pick_asset_url(release: &serde_json::Value, name: &str) -> Result<String> {
     let assets = release
@@ -76,13 +84,14 @@ pub fn run() -> Result<()> {
         .user_agent("textbop-cli")
         .build()?;
     let release: serde_json::Value = client.get(RELEASE_URL).send()?.error_for_status()?.json()?;
-    let url = pick_asset_url(&release, ASSET_NAME)?;
-    let checksum_url = pick_asset_url(&release, &format!("{ASSET_NAME}.sha256"))?;
+    let name = asset_for(std::env::consts::OS, std::env::consts::ARCH)?;
+    let url = pick_asset_url(&release, &name)?;
+    let checksum_url = pick_asset_url(&release, &format!("{name}.sha256"))?;
     let tag = release
         .get("tag_name")
         .and_then(|t| t.as_str())
         .unwrap_or("unknown");
-    println!("downloading {ASSET_NAME} ({tag})");
+    println!("downloading {name} ({tag})");
     let bytes = client.get(&url).send()?.error_for_status()?.bytes()?;
     let checksum = client
         .get(&checksum_url)
@@ -110,7 +119,7 @@ mod tests {
             ]
         });
         assert_eq!(
-            pick_asset_url(&release, ASSET_NAME).unwrap(),
+            pick_asset_url(&release, "textbop-linux-x86_64.tar.gz").unwrap(),
             "https://x/linux"
         );
     }
@@ -119,7 +128,20 @@ mod tests {
     fn errors_when_asset_missing() {
         let release =
             serde_json::json!({"assets": [{"name": "other.tar.gz", "browser_download_url": "u"}]});
-        assert!(pick_asset_url(&release, ASSET_NAME).is_err());
+        assert!(pick_asset_url(&release, "textbop-linux-x86_64.tar.gz").is_err());
+    }
+
+    #[test]
+    fn asset_for_maps_platforms() {
+        assert_eq!(
+            asset_for("linux", "x86_64").unwrap(),
+            "textbop-linux-x86_64.tar.gz"
+        );
+        assert_eq!(
+            asset_for("macos", "aarch64").unwrap(),
+            "textbop-macos-aarch64.tar.gz"
+        );
+        assert!(asset_for("windows", "x86_64").is_err());
     }
 
     #[test]
