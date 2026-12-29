@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.11
+
+- Syntax highlighting for Rust, Python, Go and Bash, detected live as you type/paste, with dark/light token palettes; the status bar now shows the detected language
+- Tab bar stays on one line: tabs shrink to fit and long titles truncate with an ellipsis
+- Search button/palette restyled to a flat, theme-aware search field
+- Find & replace (Ctrl+F), word-wrap setting, Ctrl+T / Ctrl+D / Ctrl+Tab tab shortcuts, Ctrl+Shift+C copy result
+- Clicking (and dragging across) line numbers selects whole lines, ready to copy
+- New TextBop logo applied to the favicon and the Linux/macOS app bundles
+
 ## 0.4.10
 
 - Restore closed tabs: the last closed tab persists and can be brought back from the tab bar
