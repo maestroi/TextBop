@@ -20,6 +20,8 @@
 - [ ] Verify the signed release AppImage on a clean Mint 22 install with FUSE
 - [x] Desktop: undo/redo wiring
 - [x] Script runner UI
+- [x] Create a standalone TextBop logo asset
+- [x] Apply the TextBop logo to the desktop app and favicon
 
 ## Update channel, tests, rename key (2026-12-12)
 

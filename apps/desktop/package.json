@@ -1,7 +1,7 @@
 {
   "name": "textbop-desktop",
   "private": true,
-  "version": "0.4.10",
+  "version": "0.4.11",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,9 +13,15 @@
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.0",
+    "@codemirror/lang-go": "^6.0.1",
     "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-rust": "^6.0.2",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.38.0",
+    "@lezer/highlight": "^1.2.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
@@ -38,7 +44,11 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "js-beautify": { "glob": "^14.0.6" },
-    "editorconfig": { "minimatch": "^11.0.8" }
+    "js-beautify": {
+      "glob": "^14.0.6"
+    },
+    "editorconfig": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

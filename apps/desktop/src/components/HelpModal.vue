@@ -47,6 +47,7 @@ const exampleWorkflows = [
             <li>Workflow runner (chain of actions)</li>
             <li>Format detection in status bar</li>
             <li>Ctrl+Enter re-runs last action</li>
+            <li>Ctrl+T new tab · Ctrl+D duplicate · Ctrl+Tab next tab · Ctrl+Shift+C copy result · Ctrl+F find/replace</li>
             <li>Portable config export/import</li>
           </ul>
         </section>

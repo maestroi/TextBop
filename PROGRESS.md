@@ -1,5 +1,13 @@
 # PROGRESS.md
 
+## 2026-12-29
+
+- Tab bar no longer wraps: tabs shrink to fit and titles truncate with an ellipsis; search button/palette de-slopped to a flat, theme-aware search field.
+- Syntax highlighting for Rust/Python/Go/Bash with live re-detection (compartment) and explicit dark/light token palettes; status bar shows the detected language. Line-number gutter click/drag selects whole lines.
+- Quick wins: Ctrl+F find & replace, Ctrl+T/Ctrl+D/Ctrl+Tab tab shortcuts, word-wrap setting, Ctrl+Shift+C copy result.
+- Added a standalone [TextBop logo](docs/textbop-logo.png) with blue code braces and shifting text lines.
+- Applied the logo to the desktop favicon and the Linux and macOS app bundles.
+
 ## 2026-12-12 (fourth batch)
 
 - Update prompt now shows release notes: the release workflow fetches GitHub's generated notes after creating the release and folds them into latest.json (`notes`), re-uploading the asset; the desktop modal renders them through the existing `renderMarkdown` (marked + DOMPurify) and adds a line explaining updates are downloaded from GitHub and verified. Covered by a new component test.

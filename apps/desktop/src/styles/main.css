@@ -45,16 +45,16 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .editor-wrap .cm-editor { height: 100%; font-family: var(--font-mono); font-size: 14px; background: var(--bg); }
 .editor-wrap .cm-editor .cm-scroller { overflow: auto; }
 .editor-wrap .cm-editor.cm-focused { outline: none; }
-.palette-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 50; }
-.palette { width: min(640px, 92vw); background: #000; border: 1px solid #2a2f3a; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5); color: #e6e8ee; }
-.palette input { width: 100%; border: none; border-bottom: 1px solid #2a2f3a; border-radius: 0; padding: 14px 16px; font-size: 16px; background: transparent; color: #e6e8ee; }
+.palette-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 50; }
+.palette { width: min(640px, 92vw); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.3); color: var(--text); }
+.palette input { width: 100%; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 14px 16px; font-size: 16px; background: transparent; color: var(--text); }
 .palette-list { max-height: 46vh; overflow-y: auto; }
-.palette-item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; cursor: pointer; border-bottom: 1px solid #1c1f26; }
+.palette-item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; cursor: pointer; border-bottom: 1px solid var(--border); }
 .palette-item:last-child { border-bottom: none; }
-.palette-item.active { background: #1a1d24; }
+.palette-item.active { background: var(--panel-2); }
 .palette-item .name { font-weight: 600; }
-.palette-item .desc { color: #8b93a5; font-size: 12px; }
-.palette-item .cat { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.palette-item .desc { color: var(--muted); font-size: 12px; }
+.palette-item .cat { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .settings-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; background: var(--panel); border-left: 1px solid var(--border); padding: 16px; z-index: 40; overflow-y: auto; }
 .settings-panel h2 { font-size: 15px; margin: 0 0 12px; }
 .settings-panel label { display: block; margin: 12px 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -80,16 +80,19 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 }
 .busy { color: var(--accent); font-size: 12px; }
 
-.tabs { display: flex; gap: 4px; padding: 6px 8px 0; background: var(--panel); border-bottom: 1px solid var(--border); overflow-x: auto; }
-.tab { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px 6px 0 0; background: var(--panel-2); color: var(--muted); cursor: pointer; font-size: 12px; border: 1px solid var(--border); border-bottom: none; }
+/* Single line, no wrap: tabs shrink to fit the window and titles truncate
+   with an ellipsis rather than scrolling off-screen or wrapping. */
+.tabs { display: flex; flex-wrap: nowrap; gap: 4px; padding: 6px 8px 0; background: var(--panel); border-bottom: 1px solid var(--border); overflow: hidden; min-width: 0; }
+.tab { display: flex; align-items: center; gap: 6px; flex: 0 1 180px; min-width: 36px; padding: 6px 10px; border-radius: 6px 6px 0 0; background: var(--panel-2); color: var(--muted); cursor: pointer; font-size: 12px; border: 1px solid var(--border); border-bottom: none; }
 .tab.active { background: var(--bg); color: var(--text); }
-.tab-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
+.tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-close { flex: 0 0 auto; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
 .tab-close:hover { color: var(--text); }
-.tab-add { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; padding: 4px 10px; margin: 4px 0; }
+.tab-add { flex: 0 0 auto; background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; padding: 4px 10px; margin: 4px 0; }
 .tab-add:hover { color: var(--text); }
-.tab-restore { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; padding: 4px 10px; margin: 4px 0 4px 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tab-restore { flex: 0 0 auto; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; padding: 4px 10px; margin: 4px 0 4px 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .tab-restore:hover { color: var(--text); border-color: var(--accent); }
-.tab-rename { width: 110px; font-size: 12px; padding: 2px 6px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; }
+.tab-rename { flex: 1 1 auto; min-width: 0; font-size: 12px; padding: 2px 6px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; }
 .fmt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
 .fav { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
 .fav.on { color: #f5c518; }
@@ -147,11 +150,12 @@ input, textarea { font: inherit; color: var(--text); background: var(--panel-2);
 .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); font-weight: 600; }
 .toolbar-center { display: flex; gap: 8px; align-items: center; }
 .count { color: var(--muted); font-size: 12px; }
-.toolbar .search-btn { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: none; color: var(--on-accent); font-weight: 600; padding: 7px 16px; border-radius: 999px; }
-.toolbar .search-btn:hover { box-shadow: 0 2px 12px rgba(110, 168, 254, 0.4); transform: translateY(-1px); }
-.toolbar .search-btn kbd { font: inherit; font-size: 11px; opacity: 0.7; margin-left: 6px; }
-.toolbar .icon-btn { background: transparent; border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 999px; font-size: 16px; line-height: 1; }
-.toolbar .icon-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px rgba(110, 168, 254, 0.15); }
+/* Flat search field, like Boop's toolbar: recessed fill, muted placeholder text, plain key hint. No gradient, glow, or lift. */
+.toolbar .search-btn { display: flex; align-items: center; gap: 8px; width: 280px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); font-weight: 400; text-align: left; padding: 6px 10px; border-radius: 8px; }
+.toolbar .search-btn:hover { border-color: var(--muted); color: var(--text); }
+.toolbar .search-btn kbd { margin-left: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 11px; color: var(--muted); }
+.toolbar .icon-btn { background: transparent; border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 6px; font-size: 16px; line-height: 1; }
+.toolbar .icon-btn:hover:not(:disabled) { background: var(--panel-2); border-color: var(--muted); }
 .toolbar .icon-btn:disabled { opacity: 0.35; cursor: default; }
 .param-body { padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
 .param-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }

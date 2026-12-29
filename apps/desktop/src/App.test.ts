@@ -96,6 +96,27 @@ describe("App shell", () => {
     expect(w.find(".tab-restore").exists()).toBe(false);
   });
 
+  it("Ctrl+T adds a tab and Ctrl+Shift+Tab steps back to the previous one", async () => {
+    const w = mount(App);
+    await new Promise((r) => setTimeout(r, 0)); // listener registers after the awaited listActions()
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "t", ctrlKey: true }));
+    await nextTick();
+    expect(w.findAll(".tab")).toHaveLength(2);
+    expect(w.find(".tab.active .tab-title").text()).toBe("Tab 2");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: true }));
+    await nextTick();
+    expect(w.find(".tab.active .tab-title").text()).toBe("Scratch");
+  });
+
+  it("Ctrl+D duplicates the active tab", async () => {
+    const w = mount(App);
+    await new Promise((r) => setTimeout(r, 0)); // listener registers after the awaited listActions()
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "d", ctrlKey: true }));
+    await nextTick();
+    expect(w.findAll(".tab")).toHaveLength(2);
+    expect(w.find(".tab.active .tab-title").text()).toBe("Scratch copy");
+  });
+
   it("gear opens settings, search button opens the palette", async () => {
     const w = mount(App);
     await w.find('button[title^="Settings"]').trigger("click");

@@ -15,7 +15,7 @@ import { listActions, runAction, listSnippets, addSnippet, deleteSnippet, type A
 import { loadSettings, saveSettings as persistSettings, type Settings } from "./lib/settings";
 import { isStale, type TransformSnapshot } from "./lib/transform";
 import { canPreviewDiff, diffLines, type DiffLine } from "./lib/diff";
-import { detectFormat } from "./lib/detect";
+import { detectFormat, detectLanguage } from "./lib/detect";
 import { renderMarkdown } from "./lib/markdown";
 import { loadTabs, loadActiveTabId, saveTabs, clearTabs, loadLastClosedTab, saveLastClosedTab } from "./lib/tabs";
 import { extractCommand } from "./lib/command";
@@ -80,7 +80,11 @@ const activeTab = computed(() => tabs.value.find((t) => t.id === activeTabId.val
 const text = computed(() => activeTab.value.text);
 const chars = computed(() => text.value.length);
 const lines = computed(() => text.value.split("\n").length);
-const format = computed(() => detectFormat(text.value));
+// Status label: detected code language when there is one, else the data format.
+const format = computed(() => {
+  const lang = detectLanguage(text.value);
+  return lang !== "text" ? lang : detectFormat(text.value);
+});
 const showPreview = computed(() => format.value === "markdown" || (selection.value !== null && detectFormat(selection.value) === "markdown"));
 
 function loadRecents(): string[] {
@@ -344,6 +348,20 @@ function addTab() {
   activeTabId.value = id;
 }
 
+function duplicateTab() {
+  const src = activeTab.value;
+  tabCounter++;
+  const id = `t${tabCounter}`;
+  tabs.value.push({ id, title: `${src.title} copy`, text: src.text, revision: 0 });
+  activeTabId.value = id;
+}
+
+function stepTab(delta: number) {
+  const idx = tabs.value.findIndex((t) => t.id === activeTabId.value);
+  if (idx === -1 || tabs.value.length <= 1) return;
+  switchTab(tabs.value[(idx + delta + tabs.value.length) % tabs.value.length].id);
+}
+
 const editingTabId = ref<string | null>(null);
 const editingTitle = ref("");
 // Refs inside v-for are arrays even when a single element matches.
@@ -405,7 +423,15 @@ function onKeydown(e: KeyboardEvent) {
     else if (e.key === "Escape") { e.preventDefault(); discardStale(); }
     return;
   }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); togglePalette(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !isEditorFocused()) { e.preventDefault(); editorRef.value?.openFind(); }
+  else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "c") { e.preventDefault(); copyResult(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "t") { e.preventDefault(); addTab(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateTab(); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key === "Tab" || e.key === "PageUp" || e.key === "PageDown")) {
+    e.preventDefault();
+    stepTab(e.key === "Tab" ? (e.shiftKey ? -1 : 1) : e.key === "PageUp" ? -1 : 1);
+  }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); togglePalette(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === ",") { e.preventDefault(); settingsOpen.value = !settingsOpen.value; }
   else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (lastActionId.value) run(lastActionId.value); }
   else if ((e.ctrlKey || e.metaKey) && /^[1-9]$/.test(e.key)) {
@@ -542,7 +568,7 @@ onBeforeUnmount(() => {
       <span />
       <div class="toolbar-center">
         <button class="icon-btn" :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="doUndo">↶</button>
-        <button class="search-btn" @click="togglePalette">Search actions <kbd>Ctrl+B</kbd></button>
+        <button class="search-btn" title="Search actions (Ctrl+B)" @click="togglePalette">&#x2315; Search actions <kbd>Ctrl+B</kbd></button>
         <button class="icon-btn" :disabled="!canRedo" title="Redo (Ctrl+Shift+Z)" @click="doRedo">↷</button>
       </div>
       <div class="toolbar-right">
@@ -555,14 +581,14 @@ onBeforeUnmount(() => {
       <div v-for="t in tabs" :key="t.id" class="tab" :class="{ active: t.id === activeTabId }" @click="switchTab(t.id)">
         <input v-if="editingTabId === t.id" ref="renameInput" class="tab-rename" v-model="editingTitle"
                @keydown.enter.stop="commitRename" @keydown.esc.stop="editingTabId = null" @blur="commitRename" />
-        <span v-else class="tab-title" title="Double-click to rename" @dblclick.stop="startRename(t)">{{ t.title }}</span>
+        <span v-else class="tab-title" :title="`${t.title} · Double-click to rename`" @dblclick.stop="startRename(t)">{{ t.title }}</span>
         <button v-if="tabs.length > 1" class="tab-close" @click.stop="closeTab(t.id)">×</button>
       </div>
       <button class="tab-add" @click="addTab">+</button>
       <button v-if="lastClosed" class="tab-restore" :title="`Restore '${lastClosed.title}'`" @click="restoreClosedTab">&#x21A9; {{ lastClosed.title }}</button>
     </div>
     <div class="split">
-      <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'"
+      <Editor ref="editorRef" :value="text" :font-size="settings.fontSize" :dark="settings.theme === 'dark'" :wrap="settings.wordWrap"
               @update:value="onEditorValue" @selection="onEditorSelection" @history="onEditorHistory" />
       <MarkdownPreview v-if="showPreview" :text="text" />
     </div>
@@ -611,6 +637,7 @@ onBeforeUnmount(() => {
       <label>Font size</label>
       <input :value="settings.fontSize" type="number" min="10" max="32" @change="settings.fontSize = Number($event.target.value); saveSettings()" />
       <label class="check"><input type="checkbox" :checked="settings.diffPreview" @change="settings.diffPreview = $event.target.checked; saveSettings()" /> Diff preview before applying</label>
+      <label class="check"><input type="checkbox" :checked="settings.wordWrap" @change="settings.wordWrap = $event.target.checked; saveSettings()" /> Word wrap</label>
       <div class="btn-grid">
         <button @click="exportConfig">Export config</button>
         <button @click="importConfig">Import config</button>
